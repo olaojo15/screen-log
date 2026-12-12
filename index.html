@@ -466,7 +466,8 @@ async function buildEntry({imdb=null,tmdb=null,watched,watchYear,source,dateAppr
  Object.assign(e,o.patch||{});
  if(kind=='tv'&&o.season){try{const sz=await tm(`/tv/${d.id}/season/${o.season}`);e.season=o.season;e.poster=sz.poster_path||e.poster;e.synopsis=sz.overview||e.synopsis;e.episodes=(sz.episodes||[]).length||e.episodes;e.seasons=null;if(sz.air_date)e.year=sz.air_date.slice(0,4)}catch(err){e.season=o.season}}
  e.id=`e_${watchYear}_${e.imdb||('tmdb'+kind[0]+d.id)}`;
- if(imdbKind&&imdbKind!=kind)e.flag='typemismatch';
+ if(imdbKind=='episode')e.kind='tv';
+ else if(imdbKind&&imdbKind!=kind)e.flag='typemismatch';
  else if(kind=='tv'&&e.episodes&&e.episodes<2)e.flag='oneep';
  return e;
 }
@@ -629,9 +630,9 @@ async function pick(i,btn){
 let XLSX_P;
 function loadXlsx(){return XLSX_P||(XLSX_P=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>res(window.XLSX);s.onerror=()=>{XLSX_P=null;rej(new Error('Could not load the spreadsheet reader'))};document.head.appendChild(s)}))}
 function normDate(v){if(!v)return null;if(v instanceof Date)return `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,'0')}-${String(v.getDate()).padStart(2,'0')}`;const s=String(v).trim();let m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[0];m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);if(m){const y=m[3].length==2?'20'+m[3]:m[3];return `${y}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`}return null}
-// IMDb title types: newer exports say 'TV Series', older ones 'tvSeries'. Episodes of anthologies (e.g. 30 for 30) are
-// standalone films on TMDB, so an IMDb episode gives no opinion. Specials, TV films and videos count as films.
-const imdbKindOf=t=>{t=String(t||'').toLowerCase().replace(/[\s_-]/g,'');if(!t)return null;if(/tvseries|miniseries/.test(t))return 'tv';if(/episode/.test(t))return null;return 'movie'};
+// IMDb title types: newer exports say 'TV Series', older ones 'tvSeries'. Specials, TV films and videos count as films.
+// IMDb episodes (anthology docs like 30 for 30, Untold) are standalone films on TMDB, but Ola files them as TV.
+const imdbKindOf=t=>{t=String(t||'').toLowerCase().replace(/[\s_-]/g,'');if(!t)return null;if(/tvseries|miniseries/.test(t))return 'tv';if(/episode/.test(t))return 'episode';return 'movie'};
 let IMP=null;
 function openImport(){['imp2','imp3'].forEach(i=>$(i).hidden=true);$('imp3').innerHTML='';IMP=null;$('imp1').hidden=false;$('iErr').textContent='';$('iFiles').value='';$('iYear').value='';$('iApprox').checked=false;$('iRefresh').checked=false;$('setbox').classList.remove('on');$('importbox').classList.add('on')}
 $('iFiles').onchange=()=>{const m=[...$('iFiles').files].map(f=>f.name.match(/(19|20)\d{2}/)).find(Boolean);if(m&&!$('iYear').value)$('iYear').value=m[0]};
