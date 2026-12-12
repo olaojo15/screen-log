@@ -235,6 +235,9 @@ aside{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 90px);ov
 .rk em{font-style:normal;font-size:13px;color:var(--mute)}
 .rk i{grid-column:1/-1;height:4px;border-radius:2px;background:var(--chip);display:block;overflow:hidden}
 .rk i u{display:block;height:100%;background:var(--red)}
+.decs{grid-column:1/-1}
+.rk0{font-size:14px;color:var(--mute)}
+.decs .hint{margin:4px 0 0}
 .tt{font-weight:600;font-size:14px;line-height:1.25;margin-top:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .ts{font-size:12px;color:var(--mute)}
 @media(max-width:480px){.tt{font-size:12.5px}.num{font-size:11px}}
@@ -553,7 +556,7 @@ async function pool(items,n,fn,onEach){let i=0,done=0;const out=new Array(items.
 
 /* ---------- View state ---------- */
 let DATA=[];
-const st={year:null,months:new Set(),type:'all',cin:false,nt:false,genre:'',country:'',cast:'',dir:'',q:''};
+const st={year:null,months:new Set(),type:'all',cin:false,nt:false,dec:'',genre:'',country:'',cast:'',dir:'',q:''};
 const ICON_PEN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>';
 const ICON_CIN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v3.2a1.8 1.8 0 0 0 0 3.6V17H3v-3.2a1.8 1.8 0 0 0 0-3.6z"/><path d="M15 7.5v9" stroke-dasharray="1.6 1.8"/></svg>';
 let limit=150;
@@ -570,6 +573,7 @@ function matches(x,skip){
  if(st.type!='all'&&x.kind!=st.type)return false;
  if(st.cin&&!x.cinema)return false;
  if((st.nt||pref.view=='notes')&&!(x.note&&x.note.text))return false;
+ if(st.dec&&(x.kind!='movie'||!x.year||x.year.slice(0,3)!=st.dec.slice(0,3)))return false;
  if(st.genre&&!x.genres.includes(st.genre))return false;
  if(st.country&&x.countries[0]!=st.country)return false; // main (first-listed) country only
  const has=(a,v)=>a.some(n=>n.toLowerCase().includes(v.toLowerCase()));
@@ -621,7 +625,7 @@ function render(){
  if(fl.length){const open=$('flags').open;$('flags').innerHTML=`<summary>${fl.length} title${fl.length>1?'s':''} need${fl.length>1?'':'s'} your decision</summary>${fl.map(x=>`<div class="flag"><p><b>${esc(x.title)}</b> (${x._y}) — ${flagText(x)}</p><button class="ib" data-act="keep" data-e="${esc(x.id)}">Keep</button><button class="ib" data-act="move" data-e="${esc(x.id)}">Move to ${x.kind=='tv'?'Films':'TV'}</button><button class="ib" data-act="find" data-e="${esc(x.id)}">Find match</button><button class="ib" data-act="remove" data-e="${esc(x.id)}">Remove</button></div>`).join('')}`;$('flags').open=open}
  // active chips
  const act=[];st.months.forEach(m=>act.push(['m'+m,MONL[m]]));
- if(st.type!='all')act.push(['type',st.type=='tv'?'TV':'Films']);if(st.cin)act.push(['cin','Cinema']);if(st.nt)act.push(['nt','With a note']);if(st.genre)act.push(['genre',st.genre]);if(st.country)act.push(['country',cname(st.country)]);
+ if(st.type!='all')act.push(['type',st.type=='tv'?'TV':'Films']);if(st.cin)act.push(['cin','Cinema']);if(st.nt)act.push(['nt','With a note']);if(st.dec)act.push(['dec','Films from the '+st.dec+'s']);if(st.genre)act.push(['genre',st.genre]);if(st.country)act.push(['country',cname(st.country)]);
  if(st.cast)act.push(['cast','Cast: '+st.cast]);if(st.dir)act.push(['dir','Director/creator: '+st.dir]);if(st.q)act.push(['q','“'+st.q+'”']);
  $('active').innerHTML=act.map(([k,l])=>`<button class="chip" data-x="${k}">${esc(l)} ✕</button>`).join('');
  $('fCount').textContent=act.length?`(${act.length})`:'';
@@ -869,9 +873,17 @@ function openNumbers(){
  const years=!st.year?Object.entries(scope.reduce((m,x)=>(m[x._y]=(m[x._y]||0)+1,m),{})).sort((a,b)=>b[1]-a[1])[0]:null;
  const fig=(v,l)=>`<div><b>${v}</b><span>${l}</span></div>`;
  const list=(title,arr,key,fmt=v=>v)=>{if(!arr.length)return '';const max=arr[0][1];return `<section><h3>${title}</h3>${arr.map(([v,c])=>`<div class="rk"><button data-nf="${key}|${esc(v)}">${esc(fmt(v))}</button><em>${c}</em><i><u style="width:${Math.round(c/max*100)}%"></u></i></div>`).join('')}</section>`};
+ const fy=films.map(x=>+String(x.year||'').slice(0,4)).filter(y=>y>1800);
+ let decs='';
+ if(fy.length){
+  const dm={};fy.forEach(y=>{const d=Math.floor(y/10)*10;dm[d]=(dm[d]||0)+1});
+  const lo=Math.min(...Object.keys(dm).map(Number)),hi=Math.max(...Object.keys(dm).map(Number)),mx=Math.max(...Object.values(dm));
+  const rows=[];for(let d=hi;d>=lo;d-=10){const c=dm[d]||0,pc=Math.round(c/fy.length*100);rows.push(`<div class="rk">${c?`<button data-dec="${d}">${d}s</button>`:`<span class="rk0">${d}s</span>`}<em>${c} ${c==1?'film':'films'}${c?` · ${pc}%`:''}</em><i><u style="width:${Math.round(c/mx*100)}%"></u></i></div>`)}
+  decs=`<section class="decs"><h3>Films by decade of release</h3>${rows.join('')}<p class="hint">Tap a decade to see the films${st.year?' you watched in '+st.year:''}.${fy.length<films.length?` ${films.length-fy.length} film${films.length-fy.length==1?' has':'s have'} no release year.`:''}</p></section>`;
+ }
  $('numTitle').textContent=`${label} in numbers`;
  $('numBody').innerHTML=`<div class="big">${fig(scope.length,'titles')}${fig(films.length,'films')}${fig(tv,'TV shows')}${fig(cin,'at the cinema')}${fig(scope.filter(hasNote).length,'notes written')}${fig(hours.toLocaleString('en-GB'),'hours of film')}${months&&months[1]?fig(months[0],`busiest month · ${months[1]} titles`):''}${years?fig(years[0],`busiest year · ${years[1]} titles`):''}</div>
- <div class="ranks">${list('Most-watched cast',top(x=>x.cast),'fp')}${list('Directors and creators',top(x=>x.people),'fd')}${list('Genres',top(x=>x.genres),'fg')}${list('Countries',top(x=>x.countries.slice(0,1)),'fc',cname)}</div>
+ <div class="ranks">${list('Most-watched cast',top(x=>x.cast),'fp')}${list('Directors and creators',top(x=>x.people),'fd')}${list('Genres',top(x=>x.genres),'fg')}${list('Countries',top(x=>x.countries.slice(0,1)),'fc',cname)}${decs}</div>
  <p class="hint" style="margin-top:18px">Based on ${scope.length} ${scope.length==1?'title':'titles'}${st.year?' in '+st.year:' across all years'}. Cast counts use each title's top-billed cast. Tap a name to see every title with them.</p>`;
  $('numbox').classList.add('on');
 }
@@ -943,7 +955,7 @@ $('fCountry').onchange=e=>{st.country=e.target.value;limit=150;render()};
 $('fCast').oninput=e=>{st.cast=e.target.value.trim();limit=150;render()};
 $('fDir').oninput=e=>{st.dir=e.target.value.trim();limit=150;render()};
 let qt;$('q').oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{st.q=e.target.value.trim();limit=150;render()},150)};
-$('clearF').onclick=()=>{Object.assign(st,{months:new Set(),type:'all',cin:false,nt:false,genre:'',country:'',cast:'',dir:'',q:''});['fGenre','fCountry','fCast','fDir','q'].forEach(i=>$(i).value='');limit=150;render()};
+$('clearF').onclick=()=>{Object.assign(st,{months:new Set(),type:'all',cin:false,nt:false,dec:'',genre:'',country:'',cast:'',dir:'',q:''});['fGenre','fCountry','fCast','fDir','q'].forEach(i=>$(i).value='');limit=150;render()};
 function wholeLog(){st.months.clear();st.year='';closeDetail();limit=150}
 document.addEventListener('click',async e=>{
  const t=e.target.closest('button,a,summary');if(!t)return;const d=t.dataset;
@@ -959,7 +971,7 @@ document.addEventListener('click',async e=>{
  if(t.id=='jAll'){const vis=[...document.querySelectorAll('[data-pick]')].map(c=>c.dataset.pick);const all=vis.every(i=>J.picked.has(i));vis.forEach(i=>all?J.picked.delete(i):J.picked.add(i));render();return}
  if(t.id=='jExport'){exportWord([...J.picked]);return}
  if(d.m!=null){const m=+d.m;st.months.has(m)?st.months.delete(m):st.months.add(m);limit=150;render();return}
- if(d.x){const k=d.x;if(/^m\d+$/.test(k))st.months.delete(+k.slice(1));else if(k=='type')st.type='all';else if(k=='cin')st.cin=false;else if(k=='nt')st.nt=false;else{st[k]='';$({genre:'fGenre',country:'fCountry',cast:'fCast',dir:'fDir',q:'q'}[k]).value=''}render();return}
+ if(d.x){const k=d.x;if(/^m\d+$/.test(k))st.months.delete(+k.slice(1));else if(k=='type')st.type='all';else if(k=='cin')st.cin=false;else if(k=='nt')st.nt=false;else if(k=='dec')st.dec='';else{st[k]='';$({genre:'fGenre',country:'fCountry',cast:'fCast',dir:'fDir',q:'q'}[k]).value=''}render();return}
  if(d.fp!=null){wholeLog();st.cast=d.fp;$('fCast').value=d.fp;render();toast('Everything with '+d.fp);return}
  if(d.fd!=null){wholeLog();st.dir=d.fd;$('fDir').value=d.fd;render();toast('Everything by '+d.fd);return}
  if(d.fg!=null){wholeLog();st.genre=d.fg;$('fGenre').value=d.fg;render();return}
@@ -970,6 +982,7 @@ document.addEventListener('click',async e=>{
  if(t.id=='iCommit'){commitImport();return}
  if(t.id=='emptyImport'){openImport();return}
  if(t.id=='openNum'){openNumbers();return}
+ if(d.dec){$('numbox').classList.remove('on');st.months.clear();closeDetail();Object.assign(st,{dec:d.dec,type:'movie'});limit=150;render();toast(`Films from the ${d.dec}s${st.year?' watched in '+st.year:''}`);return}
  if(d.nf){$('numbox').classList.remove('on');const [k,v]=d.nf.split('|');wholeLog();if(k=='fp'){st.cast=v;$('fCast').value=v}if(k=='fd'){st.dir=v;$('fDir').value=v}if(k=='fg'){st.genre=v;$('fGenre').value=v}if(k=='fc'){st.country=v;$('fCountry').value=v}render();return}
  if(t.id=='dclose'){closeDetail();return}
  if(t.id=='dEdit'){$('dEditBox').hidden=!$('dEditBox').hidden;return}
