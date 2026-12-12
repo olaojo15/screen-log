@@ -322,6 +322,7 @@ const DEFAULT_OVR={
  // Keys are an IMDb ID, or IMDb ID@date for a single viewing (e.g. a later season).
  // {skip:true} leaves one IMDb row out of imports; {season:n} marks a viewing as a specific season.
  'tt26450613@2026-06-28':{skip:true},
+ tt26493903:{patch:{countries:['US']}}, // The Legend of the 81-Point Game: no country on TMDB
  tt38095741:{tmdb:['tv',299157],patch:{altTitles:['A History of Losers'],originalTitle:'찌질의 역사',countries:['KR'],language:'ko'}},
  tt15402976:{manual:{kind:'tv',title:'Untold',originalTitle:'Untold',altTitles:[],year:'2021',poster:'/4tWM1aIzhCvr1MoXpTroU8TFLrJ.jpg',synopsis:'Netflix anthology of feature-length sports documentaries, each telling the inside story of a scandal, upset or fall from grace.',genres:['Documentary'],countries:['US'],language:'en',runtime:null,seasons:null,episodes:null,network:'Netflix',cast:[],people:['Chapman Way','Maclain Way'],peopleLabel:'Creators'}}
 };
@@ -628,7 +629,9 @@ async function pick(i,btn){
 let XLSX_P;
 function loadXlsx(){return XLSX_P||(XLSX_P=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>res(window.XLSX);s.onerror=()=>{XLSX_P=null;rej(new Error('Could not load the spreadsheet reader'))};document.head.appendChild(s)}))}
 function normDate(v){if(!v)return null;if(v instanceof Date)return `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,'0')}-${String(v.getDate()).padStart(2,'0')}`;const s=String(v).trim();let m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[0];m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);if(m){const y=m[3].length==2?'20'+m[3]:m[3];return `${y}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`}return null}
-const imdbKindOf=t=>{t=(t||'').toLowerCase();return /tv series|tv mini|mini series|tv episode/.test(t)?'tv':t?'movie':null};
+// IMDb title types: newer exports say 'TV Series', older ones 'tvSeries'. Episodes of anthologies (e.g. 30 for 30) are
+// standalone films on TMDB, so an IMDb episode gives no opinion. Specials, TV films and videos count as films.
+const imdbKindOf=t=>{t=String(t||'').toLowerCase().replace(/[\s_-]/g,'');if(!t)return null;if(/tvseries|miniseries/.test(t))return 'tv';if(/episode/.test(t))return null;return 'movie'};
 let IMP=null;
 function openImport(){['imp2','imp3'].forEach(i=>$(i).hidden=true);$('imp3').innerHTML='';IMP=null;$('imp1').hidden=false;$('iErr').textContent='';$('iFiles').value='';$('iYear').value='';$('iApprox').checked=false;$('iRefresh').checked=false;$('setbox').classList.remove('on');$('importbox').classList.add('on')}
 $('iFiles').onchange=()=>{const m=[...$('iFiles').files].map(f=>f.name.match(/(19|20)\d{2}/)).find(Boolean);if(m&&!$('iYear').value)$('iYear').value=m[0]};
