@@ -646,22 +646,27 @@ $('iGo').onclick=async()=>{
   const X=await loadXlsx();const rows=[];
   for(const f of files){const wb=X.read(await f.arrayBuffer(),{type:'array',cellDates:true});const ws=wb.Sheets[wb.SheetNames[0]];
    X.utils.sheet_to_json(ws,{defval:null}).forEach(r=>{const imdb=(r.Const||r.const||'').toString().trim();if(/^tt\d+$/.test(imdb))rows.push({imdb,date:normDate(r.Created||r.created||r['Date Rated']),title:r.Title||'',type:r['Title Type']||''})})}
-  // Same title on different dates = separate viewings (kept). Same title + same date = duplicate row (dropped).
+  // Each row gets an effective watch date: its own date, or 1 Jan / 31 Dec of the import year if it falls outside it (spec 6.5).
+  // Duplicates and "already imported" are judged on that effective date, so re-imports and Refresh never create copies.
   const key=(i,d)=>i+'|'+d;
-  const O=ovr(),skipRule=rows.filter(r=>(O[key(r.imdb,r.date).replace('|','@')]||{}).skip).length;
-  const seen=new Set(),uniq=rows.filter(r=>!(O[r.imdb+'@'+r.date]||{}).skip&&!seen.has(key(r.imdb,r.date))&&seen.add(key(r.imdb,r.date)));
+  rows.forEach(r=>{r.out=!r.date||r.date.slice(0,4)!=year;r.eff=r.out?(r.date&&r.date.slice(0,4)<year?`${year}-01-01`:`${year}-12-31`):r.date});
+  const O=ovr(),isSkip=r=>!!(O[r.imdb+'@'+r.date]||{}).skip,skipRule=rows.filter(isSkip).length;
+  // Same title on different dates = separate viewings (kept). Same title + same date = duplicate row (dropped).
+  const seen=new Set(),uniq=rows.filter(r=>!isSkip(r)&&!seen.has(key(r.imdb,r.eff))&&seen.add(key(r.imdb,r.eff)));
   const yearEntries=S.years[year]?.entries||[];
-  const existing=new Set(yearEntries.map(e=>key(e.imdb,e.watched)));
-  const todo=$('iRefresh').checked?uniq:uniq.filter(r=>!existing.has(key(r.imdb,r.date)));
+  const rowsPer={};uniq.forEach(r=>rowsPer[r.imdb]=(rowsPer[r.imdb]||0)+1);
+  // Existing entry for a row: same IMDb ID and date; or, if the title appears once in both the file and the year, that entry
+  // (covers dates Ola has since edited in the app).
+  const findOld=r=>{const exact=yearEntries.find(z=>z.imdb==r.imdb&&z.watched==r.eff);if(exact)return exact;const ex=yearEntries.filter(z=>z.imdb==r.imdb);return ex.length==1&&rowsPer[r.imdb]==1?ex[0]:null};
+  const todo=$('iRefresh').checked?uniq:uniq.filter(r=>!findOld(r));
   const skipped=uniq.length-todo.length;
-  let outside=0;
+  const outside=todo.filter(r=>r.out&&!findOld(r)).length;
   $('iProgTxt').textContent=`Fetching details from TMDB… 0/${todo.length}`;
   const built=await pool(todo,6,async r=>{
-   let w=r.date;let approx=$('iApprox').checked;
-   if(!w||w.slice(0,4)!=year){outside++;w=w&&w.slice(0,4)<year?`${year}-01-01`:`${year}-12-31`;approx=true}
-   const e=await buildEntry({imdb:r.imdb,watched:w,watchYear:year,source:'imdb-import',dateApprox:approx,imdbKind:imdbKindOf(r.type),fallbackTitle:r.title});
-   const old=yearEntries.find(z=>z.imdb==r.imdb&&z.watched==r.date);
-   if(old){e.watched=old.watched;e.dateApprox=old.dateApprox;e.id=old.id;if(!old.flag)delete e.flag}
+   const e=await buildEntry({imdb:r.imdb,watched:r.eff,watchYear:year,source:'imdb-import',dateApprox:$('iApprox').checked||r.out,imdbKind:imdbKindOf(r.type),fallbackTitle:r.title});
+   const old=findOld(r);
+   // Refreshing keeps Ola's own edits: date, approximate flag, film/TV choice, season and id.
+   if(old){e.watched=old.watched;e.dateApprox=old.dateApprox;e.id=old.id;e.kind=old.kind;if(old.season)e.season=old.season;if(old.source)e.source=old.source;if(!old.flag)delete e.flag}
    return e;
   },n=>{$('iProgTxt').textContent=`Fetching details from TMDB… ${n}/${todo.length}`;$('iProg').style.width=(n/Math.max(1,todo.length)*100)+'%'});
   const failed=built.filter(b=>b.error).length;
