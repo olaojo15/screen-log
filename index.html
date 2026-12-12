@@ -133,6 +133,7 @@ aside{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 90px);ov
  <div class="fg"><span class="fl">Type</span><div class="chips" id="fType"></div></div>
  <div class="fg"><span class="fl">Where</span><div class="chips" id="fWhere"><button class="chip" data-cin="0">Anywhere</button><button class="chip" data-cin="1">Cinema</button></div></div>
  <div class="fg"><span class="fl">Notes</span><div class="chips" id="fNotes"><button class="chip" data-nt="0">All titles</button><button class="chip" data-nt="1">With a note</button></div></div>
+  <div class="fg"><span class="fl">Favourites</span><div class="chips" id="fFav"><button class="chip" data-fv="0">All titles</button><button class="chip" data-fv="1">★ Favourites</button></div></div>
  <div class="fg"><label for="fGenre">Genre</label><select id="fGenre"></select></div>
  <div class="fg"><label for="fCountry">Country</label><select id="fCountry"></select></div>
  <div class="fg"><label for="fCast">Cast</label><input id="fCast" list="castList" placeholder="Type a name" autocomplete="off"><datalist id="castList"></datalist></div>
@@ -194,7 +195,9 @@ aside{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 90px);ov
 .marks{position:absolute;top:6px;right:6px;display:flex;gap:4px}
 .cin{width:26px;height:26px;border-radius:50%;background:rgba(10,10,12,.82);display:flex;align-items:center;justify-content:center}
 .cin svg,.icn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
-.cin{color:#fff}.icn{display:inline-flex;vertical-align:-2px;color:var(--mute);margin-left:6px}
+.cin{color:#fff}
+.star svg{fill:#f5c518;stroke:#f5c518}.cin.star{color:#f5c518}
+.ib[aria-pressed=true] .star svg{fill:currentColor;stroke:currentColor}.icn{display:inline-flex;vertical-align:-2px;color:var(--mute);margin-left:6px}
 .ib[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .innum{height:34px;font-size:13px;align-self:center}
 .snip{margin-top:3px!important;color:var(--ink)!important;opacity:.75;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
@@ -225,7 +228,9 @@ aside{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 90px);ov
 
 .nb{width:min(820px,100%)}
 .big{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:18px 14px;margin:6px 0 22px}
-.big div{border-top:2px solid var(--ink);padding-top:8px}
+.big div,.big .figb{border-top:2px solid var(--ink);padding-top:8px}
+.figb{background:none;border:0;border-top:2px solid #f5c518 !important;text-align:left;color:var(--ink);cursor:pointer;font:inherit;padding:8px 0 0}
+.figb:disabled{cursor:default}.figb span{color:var(--mute)}
 .big b{display:block;font:800 clamp(30px,5vw,42px)/1.05 Archivo}
 .big span{font-size:13px;color:var(--mute)}
 .ranks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:22px 30px}
@@ -585,12 +590,16 @@ async function pool(items,n,fn,onEach){let i=0,done=0;const out=new Array(items.
 
 /* ---------- View state ---------- */
 let DATA=[];
-const st={year:null,months:new Set(),type:'all',cin:false,nt:false,dec:'',genre:'',country:'',cast:'',dir:'',q:''};
+const st={year:null,months:new Set(),type:'all',cin:false,nt:false,fav:false,dec:'',genre:'',country:'',cast:'',dir:'',q:''};
+const ICON_STAR='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>';
 const ICON_PEN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>';
 const ICON_CIN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v3.2a1.8 1.8 0 0 0 0 3.6V17H3v-3.2a1.8 1.8 0 0 0 0-3.6z"/><path d="M15 7.5v9" stroke-dasharray="1.6 1.8"/></svg>';
 let limit=150;
+/* Favourites belong to the title, not the viewing: one starred entry stars every viewing with the same key. */
+const favKey=x=>x.imdb||(x.tmdb?x.kind+x.tmdb:x.id);let FAVK=new Set();const isFav=x=>FAVK.has(favKey(x));
 function rebuild(){
  DATA=[];for(const y of Object.keys(S.years))S.years[y].entries.forEach((e,i)=>DATA.push(Object.assign(e,{_y:y,_i:i})));
+ FAVK=new Set(DATA.filter(e=>e.fav).map(favKey));
  const per={};[...DATA].sort((a,b)=>a._y.localeCompare(b._y)||a.watched.localeCompare(b.watched)||a._i-b._i).forEach(e=>{per[e._y]=(per[e._y]||0)+1;e._n=per[e._y]});
  const years=Object.keys(S.years).filter(y=>S.years[y].entries.length).sort();
  if(st.year===null||(st.year&&!years.includes(st.year))){const cy=String(new Date().getFullYear());st.year=years.includes(cy)?cy:(years[years.length-1]||'')}
@@ -601,6 +610,7 @@ function matches(x,skip){
  if(skip!='month'&&st.months.size&&!st.months.has(+x.watched.slice(5,7)-1))return false;
  if(st.type!='all'&&x.kind!=st.type)return false;
  if(st.cin&&!x.cinema)return false;
+ if(st.fav&&!isFav(x))return false;
  if((st.nt||pref.view=='notes')&&!(x.note&&x.note.text))return false;
  if(st.dec&&(x.kind!='movie'||!x.year||x.year.slice(0,3)!=st.dec.slice(0,3)))return false;
  if(st.genre&&!x.genres.includes(st.genre))return false;
@@ -608,7 +618,7 @@ function matches(x,skip){
  const has=(a,v)=>a.some(n=>n.toLowerCase().includes(v.toLowerCase()));
  if(st.cast&&!has(x.cast,st.cast))return false;
  if(st.dir&&!has(x.people,st.dir))return false;
- if(st.q&&!has([x.title,x.originalTitle,...(x.altTitles||[]),...x.cast,...x.people,x.cinema?'cinema':'',x.note&&x.note.text].filter(Boolean),st.q))return false;
+ if(st.q&&!has([x.title,x.originalTitle,...(x.altTitles||[]),...x.cast,...x.people,x.cinema?'cinema':'',isFav(x)?'favourite favorite':'',x.note&&x.note.text].filter(Boolean),st.q))return false;
  return true;
 }
 function poster(x,size){
@@ -632,6 +642,7 @@ function render(){
  [...$('fYear').children].forEach(b=>b.setAttribute('aria-pressed',(st.year||'*')==b.dataset.y));
  [...$('fType').children].forEach(b=>b.setAttribute('aria-pressed',st.type==b.dataset.t));
  [...$('fNotes').children].forEach(b=>b.setAttribute('aria-pressed',String(st.nt)==String(b.dataset.nt=='1')));
+ [...$('fFav').children].forEach(b=>b.setAttribute('aria-pressed',String(st.fav)==String(b.dataset.fv=='1')));
  [...$('fWhere').children].forEach(b=>b.setAttribute('aria-pressed',String(st.cin)==String(b.dataset.cin=='1')));
  [...$('fMonth').children].forEach(b=>b.setAttribute('aria-pressed',st.months.has(+b.dataset.m)));
  if(!DATA.length){
@@ -654,7 +665,7 @@ function render(){
  if(fl.length){const open=$('flags').open;$('flags').innerHTML=`<summary>${fl.length} title${fl.length>1?'s':''} need${fl.length>1?'':'s'} your decision</summary>${fl.map(x=>`<div class="flag"><p><b>${esc(x.title)}</b> (${x._y}) — ${flagText(x)}</p><button class="ib" data-act="keep" data-e="${esc(x.id)}">Keep</button><button class="ib" data-act="move" data-e="${esc(x.id)}">Move to ${x.kind=='tv'?'Films':'TV'}</button><button class="ib" data-act="find" data-e="${esc(x.id)}">Find match</button><button class="ib" data-act="remove" data-e="${esc(x.id)}">Remove</button></div>`).join('')}`;$('flags').open=open}
  // active chips
  const act=[];st.months.forEach(m=>act.push(['m'+m,MONL[m]]));
- if(st.type!='all')act.push(['type',st.type=='tv'?'TV':'Films']);if(st.cin)act.push(['cin','Cinema']);if(st.nt)act.push(['nt','With a note']);if(st.dec)act.push(['dec','Films from the '+st.dec+'s']);if(st.genre)act.push(['genre',st.genre]);if(st.country)act.push(['country',cname(st.country)]);
+ if(st.type!='all')act.push(['type',st.type=='tv'?'TV':'Films']);if(st.cin)act.push(['cin','Cinema']);if(st.nt)act.push(['nt','With a note']);if(st.fav)act.push(['fav','★ Favourites']);if(st.dec)act.push(['dec','Films from the '+st.dec+'s']);if(st.genre)act.push(['genre',st.genre]);if(st.country)act.push(['country',cname(st.country)]);
  if(st.cast)act.push(['cast','Cast: '+st.cast]);if(st.dir)act.push(['dir','Director/creator: '+st.dir]);if(st.q)act.push(['q','“'+st.q+'”']);
  $('active').innerHTML=act.map(([k,l])=>`<button class="chip" data-x="${k}">${esc(l)} ✕</button>`).join('');
  $('fCount').textContent=act.length?`(${act.length})`:'';
@@ -669,8 +680,8 @@ function render(){
 }
 const flagText=x=>x.flag=='nomatch'?'no TMDB match for this IMDb ID, so there is no poster or details. Use Find match, keep it as it is, or remove it.':x.flag=='typemismatch'?`IMDb and TMDB disagree on whether this is a film or TV. It's filed as ${x.kind=='tv'?'TV':'a film'}.`:x.flag=='oneep'?`filed as TV but has only ${x.episodes} episode. Your rule says TV needs 2 or more.`:'needs checking.';
 const kindTag=x=>x.kind=='tv'?'TV':'Film';
-const tile=x=>`<button class="tile" data-id="${esc(x.id)}"><div class="post">${poster(x,'w342')}<span class="num">#${x._n}</span><span class="kind ${x.kind=='tv'?'tv':''}">${kindTag(x)}</span>${x.cinema||hasNote(x)?`<span class="marks">${hasNote(x)?`<span class="cin" title="Has a note">${ICON_PEN}</span>`:''}${x.cinema?`<span class="cin" title="Seen in cinema">${ICON_CIN}</span>`:''}</span>`:''}</div><div class="tt">${esc(x.title)}</div><div class="ts">${x.season?`Season ${x.season} · `:''}${esc(x.year)}${x.countries[0]?' · '+esc(cname(x.countries[0])):''}</div></button>`;
-const row=x=>`<button class="row" data-id="${esc(x.id)}"><span class="n">${x._n}</span><div class="post">${poster(x,'w154')}</div><div><h4>${esc(x.title)}${hasNote(x)?`<span class="icn" title="Has a note">${ICON_PEN}</span>`:''}${x.cinema?`<span class="icn" title="Seen in cinema">${ICON_CIN}</span>`:''}${x.season?` <span style="font-weight:500;color:var(--mute)">· Season ${x.season}</span>`:''}</h4><p><span class="pill ${x.kind=='tv'?'tv':''}">${kindTag(x)}</span>${esc(x.year)}${x.genres.length?' · '+esc(x.genres.slice(0,3).join(', ')):''}${x.people.length?' · '+esc(x.people[0]):''}</p>${hasNote(x)?`<p class="snip">${esc(firstLine(x.note.text))}</p>`:''}</div><span class="d">${+x.watched.slice(8)} ${MON[+x.watched.slice(5,7)-1]}${x.dateApprox?' ≈':''}</span></button>`;
+const tile=x=>`<button class="tile" data-id="${esc(x.id)}"><div class="post">${poster(x,'w342')}<span class="num">#${x._n}</span><span class="kind ${x.kind=='tv'?'tv':''}">${kindTag(x)}</span>${x.cinema||hasNote(x)||isFav(x)?`<span class="marks">${isFav(x)?`<span class="cin star" title="Favourite">${ICON_STAR}</span>`:''}${hasNote(x)?`<span class="cin" title="Has a note">${ICON_PEN}</span>`:''}${x.cinema?`<span class="cin" title="Seen in cinema">${ICON_CIN}</span>`:''}</span>`:''}</div><div class="tt">${esc(x.title)}</div><div class="ts">${x.season?`Season ${x.season} · `:''}${esc(x.year)}${x.countries[0]?' · '+esc(cname(x.countries[0])):''}</div></button>`;
+const row=x=>`<button class="row" data-id="${esc(x.id)}"><span class="n">${x._n}</span><div class="post">${poster(x,'w154')}</div><div><h4>${esc(x.title)}${isFav(x)?`<span class="icn star" title="Favourite">${ICON_STAR}</span>`:''}${hasNote(x)?`<span class="icn" title="Has a note">${ICON_PEN}</span>`:''}${x.cinema?`<span class="icn" title="Seen in cinema">${ICON_CIN}</span>`:''}${x.season?` <span style="font-weight:500;color:var(--mute)">· Season ${x.season}</span>`:''}</h4><p><span class="pill ${x.kind=='tv'?'tv':''}">${kindTag(x)}</span>${esc(x.year)}${x.genres.length?' · '+esc(x.genres.slice(0,3).join(', ')):''}${x.people.length?' · '+esc(x.people[0]):''}</p>${hasNote(x)?`<p class="snip">${esc(firstLine(x.note.text))}</p>`:''}</div><span class="d">${+x.watched.slice(8)} ${MON[+x.watched.slice(5,7)-1]}${x.dateApprox?' ≈':''}</span></button>`;
 new IntersectionObserver(es=>{if(es[0].isIntersecting&&render.more){limit+=150;render()}},{rootMargin:'800px'}).observe($('more'));
 
 /* ---------- Detail drawer ---------- */
@@ -685,7 +696,7 @@ function openDetail(id){
  <div class="dbody">${x.synopsis?`<p class="syn">${esc(x.synopsis)}</p>`:'<p class="syn kvs">No synopsis on TMDB.</p>'}
  <dl class="kv">${x.people.length?`<dt>${esc(x.peopleLabel)}</dt><dd>${link(x.people,'fd')}</dd>`:''}${x.cast.length?`<dt>Cast</dt><dd>${link(x.cast,'fp')}</dd>`:''}${x.genres.length?`<dt>Genres</dt><dd>${link(x.genres,'fg')}</dd>`:''}${x.countries.length?`<dt>Country</dt><dd><button class="lnk" data-fc="${esc(x.countries[0])}">${esc(cname(x.countries[0]))}</button>${x.countries.length>1?` <span class="kvs">(co-production with ${esc(x.countries.slice(1).map(cname).join(', '))})</span>`:''}</dd>`:''}</dl>
  ${hasNote(x)?`<div class="prose" style="border-left:2px solid var(--line);padding-left:14px;margin:0 0 16px;max-height:9.5em;overflow:hidden">${md(x.note.text)}</div>`:''}
- <div class="dact"><button class="ib" data-wr="${esc(x.id)}"><span class="icn" style="margin:0;color:inherit">${ICON_PEN}</span> ${hasNote(x)?'Edit note':'Write note'}</button><button class="ib" data-act="cinema" data-e="${esc(x.id)}" aria-pressed="${!!x.cinema}"><span class="icn" style="margin:0;color:inherit">${ICON_CIN}</span> Seen in cinema</button><button class="ib" id="dEdit">Edit date</button><button class="ib" data-act="move" data-e="${esc(x.id)}">Move to ${x.kind=='tv'?'Films':'TV'}</button><button class="ib" data-act="remove" data-e="${esc(x.id)}">Remove</button>${x.imdb?`<a class="ib" href="https://www.imdb.com/title/${esc(x.imdb)}/" target="_blank" rel="noopener">IMDb ↗</a>`:''}${x.tmdb?`<a class="ib" href="https://www.themoviedb.org/${x.kind}/${x.tmdb}" target="_blank" rel="noopener">TMDB ↗</a>`:''}</div>
+ <div class="dact"><button class="ib" data-wr="${esc(x.id)}"><span class="icn" style="margin:0;color:inherit">${ICON_PEN}</span> ${hasNote(x)?'Edit note':'Write note'}</button><button class="ib" data-act="fav" data-e="${esc(x.id)}" aria-pressed="${isFav(x)}"><span class="icn star" style="margin:0;color:inherit">${ICON_STAR}</span> Favourite</button><button class="ib" data-act="cinema" data-e="${esc(x.id)}" aria-pressed="${!!x.cinema}"><span class="icn" style="margin:0;color:inherit">${ICON_CIN}</span> Seen in cinema</button><button class="ib" id="dEdit">Edit date</button><button class="ib" data-act="move" data-e="${esc(x.id)}">Move to ${x.kind=='tv'?'Films':'TV'}</button><button class="ib" data-act="remove" data-e="${esc(x.id)}">Remove</button>${x.imdb?`<a class="ib" href="https://www.imdb.com/title/${esc(x.imdb)}/" target="_blank" rel="noopener">IMDb ↗</a>`:''}${x.tmdb?`<a class="ib" href="https://www.themoviedb.org/${x.kind}/${x.tmdb}" target="_blank" rel="noopener">TMDB ↗</a>`:''}</div>
  <div class="editdate" id="dEditBox" hidden><input type="date" id="dDate" value="${x.watched}" max="${today()}"><label style="font-size:14px;display:flex;gap:6px;align-items:center"><input type="checkbox" id="dApprox" ${x.dateApprox?'checked':''}> approximate</label><button class="ib primary" id="dSave">Save date</button></div></div>`;
  $('drawer').classList.add('open');$('dscrim').classList.add('on');$('dclose').focus();
 }
@@ -708,6 +719,7 @@ function toast(t,undo){$('toastTxt').textContent=t;$('toastBtn').hidden=!undo;$(
 /* ---------- Actions ---------- */
 async function act(kind,id){
  const x=find(id);if(!x)return;
+ if(kind=='fav'){const k=favKey(x),on=!isFav(x);const ops=on?[{year:x._y,t:'put',e:{...clean(x),fav:true}}]:DATA.filter(e=>e.fav&&favKey(e)==k).map(e=>{const c=clean(e);delete c.fav;return {year:e._y,t:'put',e:c}});change(ops);openDetail(id);toast(on?'Added to favourites':'Removed from favourites');return}
  if(kind=='cinema'){const e=clean(x);if(x.cinema)delete e.cinema;else e.cinema=true;change([{year:x._y,t:'put',e}]);openDetail(id);toast(e.cinema?'Marked as seen in the cinema':'Cinema mark removed');return}
  if(kind=='keep'){const e=clean(x);delete e.flag;change([{year:x._y,t:'put',e}]);toast('Kept: '+x.title)}
  if(kind=='move'){const e=clean(x);e.kind=x.kind=='tv'?'movie':'tv';delete e.flag;change([{year:x._y,t:'put',e}]);if(openId==id)openDetail(id);toast(`Moved to ${e.kind=='tv'?'TV':'Films'}: ${x.title}`)}
@@ -884,9 +896,9 @@ async function exportWord(ids){
 function download(name,text,type){const b=new Blob([text],{type});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
 function backupJson(){const years={};Object.keys(S.years).sort().forEach(y=>years[y]={year:y,entries:S.years[y].entries.map(clean)});return JSON.stringify({app:'Screen Log',format:1,exported:new Date().toISOString(),index:{version:1,years:Object.keys(years)},overrides:ovr(),years},null,1)}
 function backupCsv(){
- const cols=['Watched','Watch year','Title','Original title','Type','Season','Release year','Genres','Main country','Other countries','Director / creator','Cast (top 5)','Runtime (mins)','Episodes','Network','Cinema','Date approximate','IMDb','TMDB','Note'];
+ const cols=['Watched','Watch year','Title','Original title','Type','Season','Release year','Genres','Main country','Other countries','Director / creator','Cast (top 5)','Runtime (mins)','Episodes','Network','Favourite','Cinema','Date approximate','IMDb','TMDB','Note'];
  const q=v=>{v=v==null?'':String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
- const rows=[...DATA].sort((a,b)=>a.watched.localeCompare(b.watched)).map(x=>[x.watched,x._y,x.title,x.originalTitle,x.kind=='tv'?'TV':'Film',x.season||'',x.year,x.genres.join('; '),x.countries[0]?cname(x.countries[0]):'',x.countries.slice(1).map(cname).join('; '),x.people.join('; '),x.cast.slice(0,5).join('; '),x.kind=='movie'?x.runtime||'':'',x.episodes||'',x.network||'',x.cinema?'Yes':'',x.dateApprox?'Yes':'',x.imdb||'',x.tmdb||'',hasNote(x)?x.note.text:'']);
+ const rows=[...DATA].sort((a,b)=>a.watched.localeCompare(b.watched)).map(x=>[x.watched,x._y,x.title,x.originalTitle,x.kind=='tv'?'TV':'Film',x.season||'',x.year,x.genres.join('; '),x.countries[0]?cname(x.countries[0]):'',x.countries.slice(1).map(cname).join('; '),x.people.join('; '),x.cast.slice(0,5).join('; '),x.kind=='movie'?x.runtime||'':'',x.episodes||'',x.network||'',isFav(x)?'Yes':'',x.cinema?'Yes':'',x.dateApprox?'Yes':'',x.imdb||'',x.tmdb||'',hasNote(x)?x.note.text:'']);
  return '﻿'+[cols,...rows].map(r=>r.map(q).join(',')).join('\r\n');
 }
 $('bkJson').onclick=()=>{download(`Screen Log backup ${today()}.json`,backupJson(),'application/json');toast('Full backup downloaded')};
@@ -901,6 +913,7 @@ function openNumbers(){
  const months=st.year?MONL.map((m,i)=>[m,scope.filter(x=>+x.watched.slice(5,7)-1==i).length]).sort((a,b)=>b[1]-a[1])[0]:null;
  const years=!st.year?Object.entries(scope.reduce((m,x)=>(m[x._y]=(m[x._y]||0)+1,m),{})).sort((a,b)=>b[1]-a[1])[0]:null;
  const fig=(v,l)=>`<div><b>${v}</b><span>${l}</span></div>`;
+ const favN=new Set(scope.filter(isFav).map(favKey)).size;
  const list=(title,arr,key,fmt=v=>v)=>{if(!arr.length)return '';const max=arr[0][1];return `<section><h3>${title}</h3>${arr.map(([v,c])=>`<div class="rk"><button data-nf="${key}|${esc(v)}">${esc(fmt(v))}</button><em>${c}</em><i><u style="width:${Math.round(c/max*100)}%"></u></i></div>`).join('')}</section>`};
  const fy=films.map(x=>+String(x.year||'').slice(0,4)).filter(y=>y>1800);
  let decs='';
@@ -911,7 +924,7 @@ function openNumbers(){
   decs=`<section class="decs"><h3>Films by decade of release</h3>${rows.join('')}<p class="hint">Tap a decade to see the films${st.year?' you watched in '+st.year:''}.${fy.length<films.length?` ${films.length-fy.length} film${films.length-fy.length==1?' has':'s have'} no release year.`:''}</p></section>`;
  }
  $('numTitle').textContent=`${label} in numbers`;
- $('numBody').innerHTML=`<div class="big">${fig(scope.length,'titles')}${fig(films.length,'films')}${fig(tv,'TV shows')}${fig(cin,'at the cinema')}${fig(scope.filter(hasNote).length,'notes written')}${fig(hours.toLocaleString('en-GB'),'hours of film')}${months&&months[1]?fig(months[0],`busiest month · ${months[1]} titles`):''}${years?fig(years[0],`busiest year · ${years[1]} titles`):''}</div>
+ $('numBody').innerHTML=`<div class="big">${fig(scope.length,'titles')}${fig(films.length,'films')}${fig(tv,'TV shows')}${fig(cin,'at the cinema')}<button class="figb" data-favn="1"${favN?'':' disabled'}><b>${favN}</b><span>★ ${favN==1?'favourite':'favourites'}${favN?' · tap to see':''}</span></button>${fig(scope.filter(hasNote).length,'notes written')}${fig(hours.toLocaleString('en-GB'),'hours of film')}${months&&months[1]?fig(months[0],`busiest month · ${months[1]} titles`):''}${years?fig(years[0],`busiest year · ${years[1]} titles`):''}</div>
  <div class="ranks">${list('Most-watched cast',top(x=>x.cast),'fp')}${list('Directors and creators',top(x=>x.people),'fd')}${list('Genres',top(x=>x.genres),'fg')}${list('Countries',top(x=>x.countries.slice(0,1)),'fc',cname)}${decs}</div>
  <p class="hint" style="margin-top:18px">Based on ${scope.length} ${scope.length==1?'title':'titles'}${st.year?' in '+st.year:' across all years'}. Cast counts use each title's top-billed cast. Tap a name to see every title with them.</p>`;
  $('numbox').classList.add('on');
@@ -940,7 +953,7 @@ async function boot(){
    version.json (next to index.html) holds the current build. If it differs from
    BUILD below, the app reloads itself from a fresh URL. Bump BUILD here AND in
    version.json on every deploy. */
-const BUILD='2026-12-12.4';
+const BUILD='2026-12-12.5';
 async function checkUpdate(){
  try{
   const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
@@ -1021,7 +1034,7 @@ $('fCountry').onchange=e=>{st.country=e.target.value;limit=150;render()};
 $('fCast').oninput=e=>{st.cast=e.target.value.trim();limit=150;render()};
 $('fDir').oninput=e=>{st.dir=e.target.value.trim();limit=150;render()};
 let qt;$('q').oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{st.q=e.target.value.trim();limit=150;render()},150)};
-$('clearF').onclick=()=>{Object.assign(st,{months:new Set(),type:'all',cin:false,nt:false,dec:'',genre:'',country:'',cast:'',dir:'',q:''});['fGenre','fCountry','fCast','fDir','q'].forEach(i=>$(i).value='');limit=150;render()};
+$('clearF').onclick=()=>{Object.assign(st,{months:new Set(),type:'all',cin:false,nt:false,fav:false,dec:'',genre:'',country:'',cast:'',dir:'',q:''});['fGenre','fCountry','fCast','fDir','q'].forEach(i=>$(i).value='');limit=150;render()};
 function wholeLog(){st.months.clear();st.year='';closeDetail();limit=150}
 document.addEventListener('click',async e=>{
  const t=e.target.closest('button,a,summary');if(!t)return;const d=t.dataset;
@@ -1031,13 +1044,15 @@ document.addEventListener('click',async e=>{
  if(d.t){st.type=d.t;limit=150;render();return}
  if(d.cin!=null){st.cin=d.cin=='1';limit=150;render();return}
  if(d.nt!=null){st.nt=d.nt=='1';limit=150;render();return}
+ if(d.fv!=null){st.fav=d.fv=='1';limit=150;render();return}
+ if(d.favn!=null){$('numbox').classList.remove('on');st.months.clear();closeDetail();st.fav=true;limit=150;render();toast('Favourites'+(st.year?' watched in '+st.year:''));return}
  if(d.wr){openWriter(d.wr);return}
  if(d.cp){copyNote(d.cp);return}
  if(t.id=='jSelect'){J.select=!J.select;J.picked.clear();render();return}
  if(t.id=='jAll'){const vis=[...document.querySelectorAll('[data-pick]')].map(c=>c.dataset.pick);const all=vis.every(i=>J.picked.has(i));vis.forEach(i=>all?J.picked.delete(i):J.picked.add(i));render();return}
  if(t.id=='jExport'){exportWord([...J.picked]);return}
  if(d.m!=null){const m=+d.m;st.months.has(m)?st.months.delete(m):st.months.add(m);limit=150;render();return}
- if(d.x){const k=d.x;if(/^m\d+$/.test(k))st.months.delete(+k.slice(1));else if(k=='type')st.type='all';else if(k=='cin')st.cin=false;else if(k=='nt')st.nt=false;else if(k=='dec')st.dec='';else{st[k]='';$({genre:'fGenre',country:'fCountry',cast:'fCast',dir:'fDir',q:'q'}[k]).value=''}render();return}
+ if(d.x){const k=d.x;if(/^m\d+$/.test(k))st.months.delete(+k.slice(1));else if(k=='type')st.type='all';else if(k=='cin')st.cin=false;else if(k=='nt')st.nt=false;else if(k=='fav')st.fav=false;else if(k=='dec')st.dec='';else{st[k]='';$({genre:'fGenre',country:'fCountry',cast:'fCast',dir:'fDir',q:'q'}[k]).value=''}render();return}
  if(d.fp!=null){wholeLog();st.cast=d.fp;$('fCast').value=d.fp;render();toast('Everything with '+d.fp);return}
  if(d.fd!=null){wholeLog();st.dir=d.fd;$('fDir').value=d.fd;render();toast('Everything by '+d.fd);return}
  if(d.fg!=null){wholeLog();st.genre=d.fg;$('fGenre').value=d.fg;render();return}
