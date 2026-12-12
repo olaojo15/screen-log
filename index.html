@@ -100,6 +100,7 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 9
    <button id="vTile" aria-pressed="true" title="Tile view">▦<span class="onlywide">&nbsp;Tiles</span></button>
    <button id="vList" aria-pressed="false" title="List view">☰<span class="onlywide">&nbsp;List</span></button>
    <button id="vNotes" aria-pressed="false" title="Notes view">✎<span class="onlywide">&nbsp;Notes</span></button>
+    <button id="vWatch" aria-pressed="false" title="Watchlist">◷<span class="onlywide">&nbsp;Watchlist</span></button>
   </div>
   <button class="ib onlynarrow" id="openF">Filters <b id="fCount"></b></button>
   <button class="ib nophone" id="theme" aria-label="Switch light or dark">◐</button>
@@ -474,9 +475,9 @@ async function ghPut(path,data,sha,msg){
 }
 
 /* ---------- Store: per-year files + pending ops (survive reloads and conflicts) ---------- */
-const S={index:{version:1,years:[]},indexSha:null,indexDirty:false,years:{},ovr:{},ovrSha:null,ovrDirty:false,pending:{}};
-function loadCache(){const c=ls.get(K_CACHE);if(!c)return;Object.assign(S,{index:c.index||S.index,indexSha:c.indexSha||null,indexDirty:!!c.indexDirty,years:c.years||{},ovr:c.ovr||{},ovrSha:c.ovrSha||null,ovrDirty:!!c.ovrDirty,pending:c.pending||{}})}
-function saveCache(){ls.set(K_CACHE,{index:S.index,indexSha:S.indexSha,indexDirty:S.indexDirty,years:S.years,ovr:S.ovr,ovrSha:S.ovrSha,ovrDirty:S.ovrDirty,pending:S.pending})}
+const S={index:{version:1,years:[]},indexSha:null,indexDirty:false,years:{},ovr:{},ovrSha:null,ovrDirty:false,pending:{},wl:[],wlSha:null,wlDirty:false};
+function loadCache(){const c=ls.get(K_CACHE);if(!c)return;Object.assign(S,{index:c.index||S.index,indexSha:c.indexSha||null,indexDirty:!!c.indexDirty,years:c.years||{},ovr:c.ovr||{},ovrSha:c.ovrSha||null,ovrDirty:!!c.ovrDirty,pending:c.pending||{},wl:c.wl||[],wlSha:c.wlSha||null,wlDirty:!!c.wlDirty})}
+function saveCache(){ls.set(K_CACHE,{index:S.index,indexSha:S.indexSha,indexDirty:S.indexDirty,years:S.years,ovr:S.ovr,ovrSha:S.ovrSha,ovrDirty:S.ovrDirty,pending:S.pending,wl:S.wl,wlSha:S.wlSha,wlDirty:S.wlDirty})}
 function applyOp(list,op){const i=list.findIndex(e=>e.id==(op.t=='put'?op.e.id:op.id));if(op.t=='put'){if(i>=0)list[i]=op.e;else list.push(op.e)}else if(i>=0)list.splice(i,1)}
 function ovr(){const o=Object.assign({},DEFAULT_OVR,S.ovr);RETIRED_OVR.forEach(k=>delete o[k]);return o}
 function change(ops){ // ops: [{year,t:'put',e}|{year,t:'del',id}]
@@ -490,12 +491,13 @@ function change(ops){ // ops: [{year,t:'put',e}|{year,t:'del',id}]
 function setOverride(imdb,val){if(!imdb)return;S.ovr[imdb]=val;S.ovrDirty=true;saveCache();scheduleSave()}
 let saveT,saving=false,again=false;
 function scheduleSave(){clearTimeout(saveT);setDot('saving');saveT=setTimeout(saveAll,1500)}
-const hasPending=()=>S.indexDirty||S.ovrDirty||Object.values(S.pending).some(a=>a.length);
+const hasPending=()=>S.indexDirty||S.ovrDirty||S.wlDirty||Object.values(S.pending).some(a=>a.length);
 async function saveAll(){
  if(!cfg)return;if(saving){again=true;return}saving=true;setDot('saving');
  try{
   for(const y of Object.keys(S.pending)){if(S.pending[y].length)await saveYear(y)}
   if(S.ovrDirty)await saveOvr();
+  if(S.wlDirty)await saveWl();
   if(S.indexDirty)await saveIndex();
   setDot('ok');hideBanner();
  }catch(e){setDot('err',e.message);if(!e.status||e.status>=500||e.status==403)setTimeout(()=>{if(hasPending())saveAll()},20000)}
@@ -517,6 +519,14 @@ async function saveIndex(){
  catch(e){if(!e.conflict)throw e;const r=await ghGet('data/index.json');if(r){S.index.years=[...new Set([...r.data.years,...S.index.years])].sort();S.indexSha=r.sha}else S.indexSha=null;S.indexSha=await ghPut('data/index.json',body(),S.indexSha,'Screen Log: update index')}
  S.indexDirty=false;
 }
+/* Watchlist: data/watchlist.json in the private repo, {version:1,items:[...]}. On a write conflict the
+   latest sha is fetched and this device's list is written (it already holds every change made here). */
+async function saveWl(){
+ const body=()=>({version:1,items:S.wl});
+ try{S.wlSha=await ghPut('data/watchlist.json',body(),S.wlSha,'Screen Log: update watchlist')}
+ catch(e){if(!e.conflict)throw e;const r=await ghGet('data/watchlist.json');S.wlSha=r?r.sha:null;S.wlSha=await ghPut('data/watchlist.json',body(),S.wlSha,'Screen Log: update watchlist')}
+ S.wlDirty=false;
+}
 async function saveOvr(){
  const full=()=>ovr();
  try{S.ovrSha=await ghPut('data/overrides.json',full(),S.ovrSha,'Screen Log: update overrides')}
@@ -528,7 +538,8 @@ async function syncDown(){
  if(!cfg||syncing)return;syncing=true;setDot('saving');
  try{
   if(hasPending())await saveAll();
-  const [idx,ov]=await Promise.all([ghGet('data/index.json'),ghGet('data/overrides.json')]);
+  const [idx,ov,wl]=await Promise.all([ghGet('data/index.json'),ghGet('data/overrides.json'),ghGet('data/watchlist.json')]);
+  if(wl&&!S.wlDirty){S.wl=wl.data.items||[];S.wlSha=wl.sha}else if(wl)S.wlSha=wl.sha;
   if(idx){S.index={version:1,years:[...new Set([...idx.data.years,...(S.indexDirty?S.index.years:[])])].sort()};S.indexSha=idx.sha}
   if(ov){S.ovr=Object.assign({},ov.data,S.ovrDirty?S.ovr:{});S.ovrSha=ov.sha}
   if(RETIRED_OVR.some(k=>k in S.ovr)){RETIRED_OVR.forEach(k=>delete S.ovr[k]);S.ovrDirty=true;setTimeout(scheduleSave,0)}
@@ -638,6 +649,62 @@ function buildFilters(years){
  $('castList').innerHTML=cnt('cast').slice(0,800).map(v=>`<option value="${esc(v)}">`).join('');
  $('dirList').innerHTML=cnt('people').slice(0,800).map(v=>`<option value="${esc(v)}">`).join('');
 }
+const wlKey=x=>x.imdb||(x.kind+x.tmdb);
+function wlChange(fn){fn();S.wlDirty=true;saveCache();scheduleSave();render()}
+function matchesW(x){
+ if(st.type!='all'&&x.kind!=st.type)return false;
+ if(st.dec&&(x.kind!='movie'||!x.year||x.year.slice(0,3)!=st.dec.slice(0,3)))return false;
+ if(st.genre&&!x.genres.includes(st.genre))return false;
+ if(st.country&&x.countries[0]!=st.country)return false;
+ const has=(a,v)=>a.some(n=>n.toLowerCase().includes(v.toLowerCase()));
+ if(st.cast&&!has(x.cast,st.cast))return false;
+ if(st.dir&&!has(x.people,st.dir))return false;
+ if(st.q&&!has([x.title,x.originalTitle,...(x.altTitles||[]),...x.cast,...x.people].filter(Boolean),st.q))return false;
+ return true;
+}
+const wtile=x=>`<button class="tile" data-wl="${esc(x.wid)}"><div class="post">${poster(x,'w342')}<span class="kind ${x.kind=='tv'?'tv':''}">${kindTag(x)}</span></div><div class="tt">${esc(x.title)}</div><div class="ts">${esc(x.year)}${x.countries[0]?' · '+esc(cname(x.countries[0])):''}</div></button>`;
+function renderWatch(){
+ const all=[...S.wl].sort((a,b)=>(b.added||'').localeCompare(a.added||'')),items=all.filter(matchesW);
+ const f=items.filter(x=>x.kind=='movie').length;
+ const act=[];if(st.type!='all')act.push(['type',st.type=='tv'?'TV':'Films']);if(st.dec)act.push(['dec','Films from the '+st.dec+'s']);if(st.genre)act.push(['genre',st.genre]);if(st.country)act.push(['country',cname(st.country)]);if(st.cast)act.push(['cast','Cast: '+st.cast]);if(st.dir)act.push(['dir','Director/creator: '+st.dir]);if(st.q)act.push(['q','“'+st.q+'”']);
+ $('active').innerHTML=act.map(([k,l])=>`<button class="chip" data-x="${k}">${esc(l)} ✕</button>`).join('');
+ $('fCount').textContent=act.length?`(${act.length})`:'';
+ $('bars').hidden=true;$('flags').hidden=true;
+ $('stats').innerHTML=`<h2>Watchlist: ${items.length!=all.length?`${items.length} of ${all.length}`:all.length} ${all.length==1?'title':'titles'}</h2><span class="kvs"><b>${f}</b> films · <b>${items.length-f}</b> TV</span><span class="kvs">Year, month, cinema, notes and favourites filters don't apply here.</span>`;
+ if(!all.length){$('out').innerHTML=`<div class="empty"><h3>Your watchlist is empty</h3><p class="kvs">Tap <b>+ Log</b>, search for a title, and choose <b>+ Watchlist</b> instead of Log.</p></div>`;return}
+ if(!items.length){$('out').innerHTML='<div class="status">Nothing on your watchlist matches those filters.</div>';return}
+ $('out').innerHTML=`<div class="grid">${items.map(wtile).join('')}</div>`;
+}
+function openWl(wid){
+ const x=S.wl.find(w=>w.wid==wid);if(!x)return;openId=null;
+ const det=x.kind=='tv'?[x.seasons&&`${x.seasons} season${x.seasons>1?'s':''}`,x.episodes&&`${x.episodes} episodes`,x.network].filter(Boolean).join(' · '):(x.runtime?`${Math.floor(x.runtime/60)}h ${x.runtime%60}m`:'');
+ const seen=DATA.filter(d=>wlKey(d)==wid);
+ $('drawer').innerHTML=`<button class="ib close" id="dclose" aria-label="Close">✕</button>
+ <div class="dtop"><div class="post">${poster(x,'w342')}</div><div><span class="pill ${x.kind=='tv'?'tv':''}">${kindTag(x)}</span><h2 style="margin-top:8px">${esc(x.title)}</h2>${x.originalTitle&&x.originalTitle!=x.title?`<div class="ot">${esc(x.originalTitle)}</div>`:'<div style="height:10px"></div>'}<div class="meta"><span>${esc(x.year)}</span><span>${esc(det)}</span></div><p class="meta" style="margin-top:12px"><span>On your watchlist since ${niceDate(x.added)}${seen.length?` · already logged ${seen.length==1?'once':seen.length+' times'}, last ${niceDate(seen.map(d=>d.watched).sort().pop())}`:''}</span></p></div></div>
+ <div class="dbody">${x.synopsis?`<p class="syn">${esc(x.synopsis)}</p>`:'<p class="syn kvs">No synopsis on TMDB.</p>'}
+ <dl class="kv">${x.people.length?`<dt>${esc(x.peopleLabel||'')}</dt><dd>${esc(x.people.join(', '))}</dd>`:''}${x.cast.length?`<dt>Cast</dt><dd>${esc(x.cast.slice(0,6).join(', '))}</dd>`:''}${x.genres.length?`<dt>Genres</dt><dd>${esc(x.genres.join(', '))}</dd>`:''}${x.countries.length?`<dt>Country</dt><dd>${esc(cname(x.countries[0]))}</dd>`:''}</dl>
+ <div class="dact"><button class="ib primary" data-wact="watched" data-w="${esc(wid)}">✓ Mark as watched</button><button class="ib" data-wact="remove" data-w="${esc(wid)}">Remove from watchlist</button>${x.tmdb?`<a class="ib" href="https://www.themoviedb.org/${x.kind}/${x.tmdb}" target="_blank" rel="noopener">TMDB ↗</a>`:''}</div></div>`;
+ $('drawer').classList.add('open');$('dscrim').classList.add('on');
+}
+function wlAct(kind,wid){
+ const x=S.wl.find(w=>w.wid==wid);if(!x)return;
+ if(kind=='remove'){wlChange(()=>{S.wl=S.wl.filter(w=>w.wid!=wid)});closeDetail();toast('Removed from watchlist',()=>wlChange(()=>S.wl.push(x)));return}
+ if(kind=='watched'){
+  const d=today(),y=d.slice(0,4);const e={...x,watched:d,dateApprox:false,source:'app'};delete e.wid;delete e.added;
+  e.id=`e_${y}_${e.imdb||('tmdb'+e.kind[0]+e.tmdb)}`;if((S.years[y]?.entries||[]).some(z=>z.id==e.id))e.id+='_'+d;
+  S.wl=S.wl.filter(w=>w.wid!=wid);S.wlDirty=true;
+  closeDetail();st.year=y;st.months.clear();pref.view='tile';setView('tile');change([{year:y,t:'put',e}]);openDetail(e.id);toast('Logged as watched today. Use Edit date if it was another day.');
+ }
+}
+async function addToWl(i,btn){
+ const r=LRES[i];if(!r)return;btn.disabled=true;
+ try{
+  const d=today();const e=await buildEntry({tmdb:[r.media_type,r.id],watched:d,watchYear:d.slice(0,4),source:'app'});
+  const w={...e,wid:wlKey(e),added:d};['id','watched','dateApprox','flag','note','cinema','fav','notes','source'].forEach(k=>delete w[k]);
+  if(S.wl.some(z=>z.wid==w.wid)){btn.textContent='✓ On list';toast('Already on your watchlist');return}
+  wlChange(()=>S.wl.push(w));btn.textContent='✓ Added';toast('Added to watchlist: '+w.title);
+ }catch(err){btn.disabled=false;toast("Couldn't add: "+err.message)}
+}
 function render(){
  [...$('fYear').children].forEach(b=>b.setAttribute('aria-pressed',(st.year||'*')==b.dataset.y));
  [...$('fType').children].forEach(b=>b.setAttribute('aria-pressed',st.type==b.dataset.t));
@@ -645,6 +712,7 @@ function render(){
  [...$('fFav').children].forEach(b=>b.setAttribute('aria-pressed',String(st.fav)==String(b.dataset.fv=='1')));
  [...$('fWhere').children].forEach(b=>b.setAttribute('aria-pressed',String(st.cin)==String(b.dataset.cin=='1')));
  [...$('fMonth').children].forEach(b=>b.setAttribute('aria-pressed',st.months.has(+b.dataset.m)));
+ if(pref.view=='watch'){renderWatch();return}
  if(!DATA.length){
   $('stats').innerHTML='';$('bars').innerHTML='';$('flags').hidden=true;$('active').innerHTML='';
   $('out').innerHTML=`<div class="empty"><h3>Your log is empty</h3><p class="kvs">Import your IMDb history to start, or tap <b>+ Log</b> to add something you've just watched.</p><button class="ib primary" id="emptyImport">Import from IMDb</button></div>`;
@@ -729,13 +797,13 @@ async function act(kind,id){
 
 /* ---------- Log / find match ---------- */
 let LRES=[],logMode={mode:'log'};
-function openLog(m={mode:'log'}){logMode=m;$('logTitle').textContent=m.mode=='find'?`Find the right match for “${m.entry.title}”`:"Log something you've watched";$('logHint').textContent=m.mode=='find'?'Pick the correct title. Its details will replace the current ones and the match is remembered.':'One tap logs it as watched today. You can change the date afterwards.';$('lq').value=m.mode=='find'?m.entry.title:'';$('lres').innerHTML='';$('logbox').classList.add('on');$('lq').focus();if(m.mode=='find')searchTmdb()}
+function openLog(m={mode:'log'}){logMode=m;$('logTitle').textContent=m.mode=='find'?`Find the right match for “${m.entry.title}”`:"Log something you've watched";$('logHint').textContent=m.mode=='find'?'Pick the correct title. Its details will replace the current ones and the match is remembered.':'Log marks it as watched today (you can change the date afterwards). + Watchlist saves it for later.';$('lq').value=m.mode=='find'?m.entry.title:'';$('lres').innerHTML='';$('logbox').classList.add('on');$('lq').focus();if(m.mode=='find')searchTmdb()}
 let lt;$('lq').oninput=()=>{clearTimeout(lt);lt=setTimeout(searchTmdb,300)};
 async function searchTmdb(){
  const q=$('lq').value.trim();if(q.length<2){$('lres').innerHTML='';return}
  try{const r=await tm('/search/multi?query='+encodeURIComponent(q)+'&include_adult=false');
   LRES=(r.results||[]).filter(x=>x.media_type=='movie'||x.media_type=='tv').slice(0,12);
-  $('lres').innerHTML=LRES.map((x,i)=>`<div class="res"><div class="post">${x.poster_path?`<img src="${IMG}w92${esc(x.poster_path)}" alt="">`:''}</div><div><h4>${esc(x.title||x.name)}</h4><p><span class="pill ${x.media_type=='tv'?'tv':''}">${x.media_type=='tv'?'TV':'Film'}</span>${esc((x.release_date||x.first_air_date||'').slice(0,4))}${(x.original_title||x.original_name)!=(x.title||x.name)?' · '+esc(x.original_title||x.original_name):''}</p></div><button class="ib log" data-add="${i}">${logMode.mode=='find'?'Use':'Log'}</button></div>`).join('')||'<p class="kvs">No results.</p>';
+  $('lres').innerHTML=LRES.map((x,i)=>`<div class="res"><div class="post">${x.poster_path?`<img src="${IMG}w92${esc(x.poster_path)}" alt="">`:''}</div><div><h4>${esc(x.title||x.name)}</h4><p><span class="pill ${x.media_type=='tv'?'tv':''}">${x.media_type=='tv'?'TV':'Film'}</span>${esc((x.release_date||x.first_air_date||'').slice(0,4))}${(x.original_title||x.original_name)!=(x.title||x.name)?' · '+esc(x.original_title||x.original_name):''}</p></div>${logMode.mode=='find'?'':`<button class="ib wlb" data-wadd="${i}"${S.wl.some(w=>w.tmdb==x.id&&w.kind==x.media_type)?' disabled>✓ On list':'>+ Watchlist'}</button>`}<button class="ib log" data-add="${i}">${logMode.mode=='find'?'Use':'Log'}</button></div>`).join('')||'<p class="kvs">No results.</p>';
  }catch(e){$('lres').innerHTML=`<p class="err">Couldn't reach TMDB: ${esc(e.message)}</p>`}
 }
 async function pick(i,btn){
@@ -754,8 +822,9 @@ async function pick(i,btn){
   if(dup&&!await ask('Already logged this year',`“${e.title}” is already logged on ${niceDate(dup.watched)}. Log it again anyway?`,'Log again')){btn.disabled=false;return}
   if(dup)e.id+='_'+Date.now().toString(36);
   change([{year:y,t:'put',e}]);
+  const wi=S.wl.findIndex(w=>w.wid==wlKey(e));if(wi>=0){S.wl.splice(wi,1);S.wlDirty=true;saveCache()}
   $('logbox').classList.remove('on');st.year=y;st.months.clear();render();
-  toast('Logged: '+e.title,()=>{change([{year:y,t:'del',id:e.id}]);toast('Undone')});
+  toast('Logged: '+e.title+(wi>=0?' (and taken off your watchlist)':''),()=>{change([{year:y,t:'del',id:e.id}]);toast('Undone')});
  }catch(err){btn.disabled=false;toast("Couldn't log that: "+err.message)}
 }
 
@@ -953,7 +1022,7 @@ async function boot(){
    version.json (next to index.html) holds the current build. If it differs from
    BUILD below, the app reloads itself from a fresh URL. Bump BUILD here AND in
    version.json on every deploy. */
-const BUILD='2026-12-12.5';
+const BUILD='2026-12-12.6';
 async function checkUpdate(){
  try{
   const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
@@ -1020,8 +1089,8 @@ $('forget').onclick=async()=>{if(hasPending()&&!await ask('Unsaved changes','Som
 $('goImport').onclick=openImport;$('goSync').onclick=()=>{$('setbox').classList.remove('on');syncDown()};
 
 /* ---------- Wiring ---------- */
-function setView(v){pref.view=v;ls.set(K_PREF,pref);$('vTile').setAttribute('aria-pressed',v=='tile');$('vList').setAttribute('aria-pressed',v=='list');$('vNotes').setAttribute('aria-pressed',v=='notes');limit=150;render()}
-$('vTile').onclick=()=>setView('tile');$('vNotes').onclick=()=>setView('notes');$('vList').onclick=()=>setView('list');
+function setView(v){pref.view=v;ls.set(K_PREF,pref);$('vTile').setAttribute('aria-pressed',v=='tile');$('vList').setAttribute('aria-pressed',v=='list');$('vNotes').setAttribute('aria-pressed',v=='notes');$('vWatch').setAttribute('aria-pressed',v=='watch');limit=150;render()}
+$('vTile').onclick=()=>setView('tile');$('vWatch').onclick=()=>setView('watch');$('vNotes').onclick=()=>setView('notes');$('vList').onclick=()=>setView('list');
 const toggleTheme=()=>{const r=document.documentElement;const dark=r.dataset.theme=='dark'||(!r.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches);r.dataset.theme=dark?'light':'dark';pref.theme=r.dataset.theme;ls.set(K_PREF,pref)};
 $('theme').onclick=toggleTheme;$('theme2').onclick=toggleTheme;
 $('openS').onclick=openSettings;$('openS2').onclick=openSettings;
@@ -1059,6 +1128,9 @@ document.addEventListener('click',async e=>{
  if(d.fc!=null){wholeLog();st.country=d.fc;$('fCountry').value=d.fc;render();return}
  if(d.act){act(d.act,d.e);return}
  if(d.add!=null){pick(+d.add,t);return}
+ if(d.wadd!=null){addToWl(+d.wadd,t);return}
+ if(d.wl){openWl(d.wl);return}
+ if(d.wact){wlAct(d.wact,d.w);return}
  if(d.imp){impAct(d.imp,d.e);return}
  if(t.id=='iCommit'){commitImport();return}
  if(t.id=='emptyImport'){openImport();return}
