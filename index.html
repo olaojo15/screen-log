@@ -327,6 +327,8 @@ const DEFAULT_OVR={
  tt5228262:{patch:{countries:['US']}}, // A Happening of Monumental Proportions: no country on TMDB (Ola, 12 Dec 2026)
  tt2132308:{patch:{countries:['US']}}, // Design & Thinking: no country on TMDB (Ola)
  tt5362352:{patch:{countries:['US']}}, // DC's Legends of Tomorrow: Their Time Is Now: no country on TMDB (Ola)
+ tt0329200:{patch:{kind:'movie'}}, // Home Alone 4: IMDb lists it as a Wonderful World of Disney episode; Ola: Film
+ tt7897178:{tmdb:['movie',487262]}, // American Masters: Lorraine Hansberry: IMDb ID not linked on TMDB; files as TV (episode rule)
  tt15168124:{tmdb:['movie',888491]}, // Music Box: Juice WRLD: Into the Abyss: IMDb ID maps to a TMDB placeholder
  'tt7821582@2021-11-19':{season:2}, // Truth Be Told: second 2021 viewing is Season 2 (Ola, 12 Dec 2026)
  tt38095741:{tmdb:['tv',299157],patch:{altTitles:['A History of Losers'],originalTitle:'찌질의 역사',countries:['KR'],language:'ko'}},
@@ -475,7 +477,7 @@ async function buildEntry({imdb=null,tmdb=null,watched,watchYear,source,dateAppr
  Object.assign(e,o.patch||{});
  if(kind=='tv'&&o.season){try{const sz=await tm(`/tv/${d.id}/season/${o.season}`);e.season=o.season;e.poster=sz.poster_path||e.poster;e.synopsis=sz.overview||e.synopsis;e.episodes=(sz.episodes||[]).length||e.episodes;e.seasons=null;if(sz.air_date)e.year=sz.air_date.slice(0,4)}catch(err){e.season=o.season}}
  e.id=`e_${watchYear}_${e.imdb||('tmdb'+kind[0]+d.id)}`;
- if(imdbKind=='episode')e.kind='tv';
+ if(imdbKind=='episode'&&!(o.patch&&o.patch.kind))e.kind='tv'; // a patch.kind correction beats the episode rule
  else if(imdbKind&&imdbKind!=kind)e.flag='typemismatch';
  else if(kind=='tv'&&e.episodes&&e.episodes<2)e.flag='oneep';
  return e;
