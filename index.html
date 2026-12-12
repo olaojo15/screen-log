@@ -392,6 +392,23 @@ const DEFAULT_OVR={
  // Keys are an IMDb ID, or IMDb ID@date for a single viewing (e.g. a later season).
  // {skip:true} leaves one IMDb row out of imports; {season:n} marks a viewing as a specific season.
  'tt26450613@2026-08-16':{season:2}, // A Shop for Killers: June = series, August = Season 2 (Ola, 12 Dec 2026; replaces the earlier skip rule)
+  // Main-country hand-fixes (v3.4, 12 Dec 2026): {main:'XX'} sets countries[0].
+ tt1615160:{main:'CN'}, // The Foreigner: Ola's call
+ tt1121096:{main:'US'}, // Seventh Son: TMDB origin CA,US,GB
+ tt2652118:{main:'US'}, // Crouching Tiger, Hidden Dragon: Sword of Destiny: TMDB origin HK
+ tt0945513:{main:'US'}, // Source Code: TMDB origin CA,US
+ tt3513498:{main:'US'}, // The Lego Movie 2: TMDB origin CA,US
+ tt4116284:{main:'US'}, // The Lego Batman Movie: TMDB origin DK
+ tt8404256:{main:'US'}, // Snake Eyes: G.I. Joe Origins: TMDB origin CA,US
+ tt10521144:{main:'US'}, // Nightbooks: TMDB origin CA,US
+ tt10763820:{main:'US'}, // Night Teeth: TMDB origin GB,US
+ tt2331047:{main:'US'}, // Rememory: TMDB origin CA,US
+ tt12299608:{main:'US'}, // Mickey 17: TMDB origin GB,US
+ tt33764258:{main:'US'}, // The Odyssey (2026): TMDB origin GB,US
+ tt5096470:{main:'GB'}, // Love Wedding Repeat: TMDB origin US,GB
+ tt7504818:{main:'GB'}, // Ron's Gone Wrong: TMDB origin US,GB
+ tt6269658:{main:'MX'}, // Monster Island: Mexican animation, TMDB origin MX,US
+ tt6155172:{main:'MX'}, // Roma (Cuarón): TMDB origin US
  tt26493903:{patch:{countries:['US']}}, // The Legend of the 81-Point Game: no country on TMDB
  tt3813132:{patch:{countries:['US']}}, // The '84 Draft (30 for 30): no country on TMDB
  tt5228262:{patch:{countries:['US']}}, // A Happening of Monumental Proportions: no country on TMDB (Ola, 12 Dec 2026)
@@ -522,6 +539,18 @@ function hideBanner(){$('banner').hidden=true}
 /* ---------- Entry builder (shared by import, logging and find-match; reusable by a separate log tool) ----------
    buildEntry({imdb, tmdb:[kind,id]?, watched:'YYYY-MM-DD', watchYear:'YYYY', source, dateApprox, imdbKind?})
    -> a complete entry (see spec §5.2), with entry.flag set when Ola needs to decide something. */
+/* Main country (v3.4, Ola 12 Dec 2026). TMDB lists a film's production countries in
+   alphabetical code order, so co-financiers (e.g. CN, GB, CA) wrongly came first.
+   Rule: use TMDB's origin_country; if it names several, the one matching the film's
+   original language wins; if that still ties, TMDB's order. An override {main:'XX'}
+   beats both. The main country is always countries[0]; the rest follow. */
+const LANGC={en:['US','GB','CA','AU','NZ','IE'],fr:['FR','BE','CA','CH','LU'],es:['ES','MX','AR','CO','CL','CU','PE','UY'],de:['DE','AT','CH'],zh:['CN','HK','TW','SG'],cn:['HK','CN','TW'],ko:['KR'],ja:['JP'],it:['IT'],da:['DK'],sv:['SE'],no:['NO'],nb:['NO'],fi:['FI'],is:['IS'],pt:['PT','BR'],hi:['IN'],ta:['IN'],te:['IN'],ml:['IN'],ru:['RU'],pl:['PL'],nl:['NL','BE'],tr:['TR'],ar:['EG','AE','SA','LB','JO','MA','TN'],he:['IL'],th:['TH'],id:['ID'],tl:['PH'],yo:['NG'],ig:['NG'],ha:['NG'],cs:['CZ'],hu:['HU'],el:['GR'],ro:['RO'],uk:['UA'],fa:['IR']};
+function filmCountries(d,o){
+ const prod=(d.production_countries||[]).map(c=>c.iso_3166_1),org=d.origin_country||[];
+ let main=o&&o.main;
+ if(!main){const L=LANGC[d.original_language]||[];main=(org.length>1&&org.find(c=>L.includes(c)))||org[0]||prod[0]||null}
+ return main?[main,...[...org,...prod].filter((c,i,a)=>c!=main&&a.indexOf(c)==i)]:prod;
+}
 async function buildEntry({imdb=null,tmdb=null,watched,watchYear,source,dateApprox=false,imdbKind=null,fallbackTitle=''}){
  const O=ovr(),o=imdb?Object.assign({},O[imdb]||{},O[imdb+'@'+watched]||{}):{};
  const base={imdb,watched,dateApprox,source,notes:''};
@@ -541,9 +570,9 @@ async function buildEntry({imdb=null,tmdb=null,watched,watchYear,source,dateAppr
  const e={...base,imdb:imdb||(d.external_ids&&d.external_ids.imdb_id)||null,tmdb:d.id,kind,
   title:d.title||d.name||fallbackTitle,originalTitle:d.original_title||d.original_name||'',altTitles:[],
   year:(d.release_date||d.first_air_date||'').slice(0,4),poster:d.poster_path||null,synopsis:d.overview||'',genres,
-  countries:kind=='tv'?(d.origin_country||[]):(d.production_countries||[]).map(c=>c.iso_3166_1),language:d.original_language||'',
+  countries:kind=='tv'?(d.origin_country||[]):filmCountries(d,o),language:d.original_language||'',
   runtime:d.runtime||((d.episode_run_time||[])[0])||null,seasons:kind=='tv'?d.number_of_seasons||null:null,episodes:kind=='tv'?d.number_of_episodes||null:null,
-  network:kind=='tv'?((d.networks||[])[0]||{}).name||null:null,cast:(cr.cast||[]).slice(0,10).map(c=>c.name),people,peopleLabel:label,manual:false};
+  network:kind=='tv'?((d.networks||[])[0]||{}).name||null:null,cast:(cr.cast||[]).slice(0,10).map(c=>c.name),people,peopleLabel:label,manual:false,cv:kind=='movie'?1:undefined};
  Object.assign(e,o.patch||{});
  if(kind=='tv'&&o.season){try{const sz=await tm(`/tv/${d.id}/season/${o.season}`);e.season=o.season;e.poster=sz.poster_path||e.poster;e.synopsis=sz.overview||e.synopsis;e.episodes=(sz.episodes||[]).length||e.episodes;e.seasons=null;if(sz.air_date)e.year=sz.air_date.slice(0,4)}catch(err){e.season=o.season}}
  e.id=`e_${watchYear}_${e.imdb||('tmdb'+kind[0]+d.id)}`;
@@ -911,7 +940,7 @@ async function boot(){
    version.json (next to index.html) holds the current build. If it differs from
    BUILD below, the app reloads itself from a fresh URL. Bump BUILD here AND in
    version.json on every deploy. */
-const BUILD='2026-12-12.3';
+const BUILD='2026-12-12.4';
 async function checkUpdate(){
  try{
   const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
@@ -924,10 +953,30 @@ async function checkUpdate(){
   location.replace(location.pathname+'?v='+encodeURIComponent(v));
  }catch(e){}
 }
+/* One-off fix for films logged before v3.4: re-pick the main country from TMDB.
+   Only films with several (or no) countries and no cv flag are checked; each is marked cv:1. */
+let fixing=false;
+async function fixCountries(){
+ if(fixing||!cfg||!cfg.tmdb)return;
+ const O=ovr();
+ const todo=DATA.filter(x=>x.kind=='movie'&&x.tmdb&&!x.manual&&!x.cv&&(x.countries||[]).length!=1&&!(x.imdb&&O[x.imdb]&&O[x.imdb].patch&&O[x.imdb].patch.countries));
+ if(!todo.length)return;fixing=true;
+ try{
+  const ops=[];let moved=0;
+  await pool(todo,6,async x=>{
+   const d=await tm(`/movie/${x.tmdb}`);
+   const c=filmCountries(d,x.imdb?O[x.imdb]:null);
+   if(c[0]!=(x.countries||[])[0])moved++;
+   const e={...x,countries:c,cv:1};delete e._y;delete e._i;delete e._n;
+   ops.push({year:x._y,t:'put',e});
+  });
+  if(ops.length){change(ops);if(moved)toast(`Main country corrected for ${moved} film${moved==1?'':'s'}`)}
+ }catch(e){}finally{fixing=false}
+}
 let started=false;
 function startApp(){
  show('app');if(started)return;started=true;
- setView(pref.view);loadCache();rebuild();syncDown();checkUpdate();
+ setView(pref.view);loadCache();rebuild();syncDown().then(fixCountries);checkUpdate();
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'){checkUpdate();syncDown()}else if(hasPending())saveAll()});
 }
 $('setupForm').onsubmit=async e=>{
