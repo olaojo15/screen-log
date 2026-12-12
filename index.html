@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Screen Log</title>
+<meta name="theme-color" content="#16151a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Screen Log">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f6f5f2;--card:#fff;--ink:#16151a;--mute:#6b6873;--line:#e3e0da;--red:#d8352a;--teal:#0e6b6f;--chip:#ecebe6;--ok:#2e9e58;--warn:#d9a441;--shadow:0 1px 2px rgba(0,0,0,.06),0 6px 18px rgba(0,0,0,.06)}
+:root[data-theme=dark]{color-scheme:dark;--bg:#111015;--card:#1b1a21;--ink:#f1efe9;--mute:#9b98a3;--line:#2c2a33;--red:#ff5a4c;--teal:#3fb7b0;--chip:#24222b;--shadow:0 1px 2px rgba(0,0,0,.4)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+h1,h2,h3,h4{font-family:Archivo,Inter,sans-serif;letter-spacing:-.01em}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.ib{height:42px;min-width:42px;border:1px solid var(--line);background:var(--card);border-radius:21px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;text-decoration:none}
+.ib.primary,.log{background:var(--red);color:#fff;border-color:var(--red);font-weight:600}
+.ib:disabled{opacity:.5;cursor:default}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bottom:5px}
+.field input,.field select{width:100%;height:44px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:0 12px;font-size:16px}
+.hint{font-size:13px;color:var(--mute);margin:4px 0 0}
+.err{color:var(--red);font-size:14px;min-height:20px;margin:6px 0}
+</style>
+</head>
+<body>
+
+<!-- ===== Gate: setup + lock ===== -->
+<style>
+.gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px}
+.gbox{width:min(460px,100%);background:var(--card);border:1px solid var(--line);border-radius:18px;padding:26px 22px;box-shadow:var(--shadow)}
+.gbox h1{margin:0 0 4px;font-size:30px}.gbox h1 span,.brand span{color:var(--red)}
+.gbox .sub{color:var(--mute);margin:0 0 18px}
+.gbox h2{font-size:15px;margin:20px 0 10px;color:var(--mute);font-family:Inter;font-weight:600}
+</style>
+<div class="gate" id="setup" hidden>
+ <form class="gbox" id="setupForm" autocomplete="off">
+  <h1>Screen<span>·</span>Log</h1>
+  <p class="sub">One-time setup on this device. Your details stay in this browser only.</p>
+  <h2>Passcode</h2>
+  <div class="field"><label for="sPass">Choose a passcode</label><input id="sPass" type="password" required></div>
+  <div class="field"><label for="sPass2">Confirm passcode</label><input id="sPass2" type="password" required></div>
+  <h2>Your private data repo on GitHub</h2>
+  <div class="field"><label for="sOwner">GitHub username</label><input id="sOwner" required autocapitalize="off" spellcheck="false"></div>
+  <div class="field"><label for="sRepo">Data repository</label><input id="sRepo" value="screen-log-data" required autocapitalize="off" spellcheck="false"></div>
+  <div class="field"><label for="sToken">Access token</label><input id="sToken" type="password" required spellcheck="false"><p class="hint">Fine-grained token with Contents: Read and write on the data repo only.</p></div>
+  <h2>TMDB</h2>
+  <div class="field"><label for="sTmdb">TMDB API key</label><input id="sTmdb" type="password" required spellcheck="false"></div>
+  <div class="err" id="setupErr" role="alert"></div>
+  <button class="ib primary" style="width:100%" id="setupBtn">Check and save</button>
+ </form>
+</div>
+<div class="gate" id="lock" hidden>
+ <form class="gbox" id="lockForm" autocomplete="off">
+  <h1>Screen<span>·</span>Log</h1>
+  <p class="sub">Enter your passcode.</p>
+  <div class="field"><label for="lPass">Passcode</label><input id="lPass" type="password" required></div>
+  <label style="display:flex;gap:8px;align-items:center;font-size:14px;margin-bottom:12px"><input type="checkbox" id="lRemember"> Keep unlocked on this device</label>
+  <div class="err" id="lockErr" role="alert"></div>
+  <button class="ib primary" style="width:100%">Unlock</button>
+ </form>
+</div>
+
+<!-- ===== App ===== -->
+<div id="app" hidden>
+<style>
+header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.bar{max-width:1400px;margin:auto;display:flex;align-items:center;gap:10px;padding:10px 16px}
+.brand{font-size:22px;font-weight:800;margin:0;white-space:nowrap;display:flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--ok);display:inline-block}
+.dot.saving{background:var(--warn)}.dot.err{background:var(--red)}
+.find{flex:1;max-width:420px}
+.find input{width:100%;height:42px;border:1px solid var(--line);background:var(--card);border-radius:21px;padding:0 16px;font-size:16px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:21px;overflow:hidden;background:var(--card)}
+.seg button{height:40px;border:0;background:none;padding:0 12px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.onlywide{display:inline-flex}.onlynarrow{display:none}.onlyphone{display:none}
+@media(max-width:900px){.onlywide{display:none}.onlynarrow{display:inline-flex}.brand{font-size:19px;margin-right:auto}.bar{flex-wrap:wrap}.find{order:9;flex-basis:100%;max-width:none}}
+@media(max-width:480px){.nophone{display:none}.onlyphone{display:block}.bar{gap:6px;padding:8px 12px}.ib{padding:0 10px}.seg button{padding:0 10px}.brand{font-size:18px}}
+.banner{max-width:1400px;margin:10px auto 0;padding:0 16px}
+.banner div{background:var(--card);border:1px solid var(--red);color:var(--ink);border-radius:10px;padding:10px 14px;font-size:14px}
+</style>
+<header>
+ <div class="bar">
+  <h1 class="brand"><span class="wm">Screen<span>·</span>Log</span><i class="dot" id="dot" title="Saved"></i></h1>
+  <div class="find"><input id="q" type="search" placeholder="Search your log — title, cast, director…" aria-label="Search your log"></div>
+  <span style="flex:1" class="onlywide"></span>
+  <div class="seg" role="group" aria-label="View">
+   <button id="vTile" aria-pressed="true" title="Tile view">▦<span class="onlywide">&nbsp;Tiles</span></button>
+   <button id="vList" aria-pressed="false" title="List view">☰<span class="onlywide">&nbsp;List</span></button>
+  </div>
+  <button class="ib onlynarrow" id="openF">Filters <b id="fCount"></b></button>
+  <button class="ib nophone" id="theme" aria-label="Switch light or dark">◐</button>
+  <button class="ib nophone" id="openS" aria-label="Settings">⚙</button>
+  <button class="ib log" id="openLog" aria-label="Log something">+<span class="onlywide">&nbsp;Log</span></button>
+ </div>
+</header>
+<div class="banner" id="banner" hidden><div id="bannerTxt"></div></div>
+
+<style>
+.wrap{max-width:1400px;margin:auto;display:grid;grid-template-columns:260px minmax(0,1fr);gap:24px;padding:18px 16px 40px}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}}
+aside{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 90px);overflow:auto;padding-right:4px}
+@media(max-width:900px){aside{position:fixed;inset:auto 0 0 0;top:auto;max-height:82vh;background:var(--card);border-radius:18px 18px 0 0;padding:18px 16px calc(24px + env(safe-area-inset-bottom));z-index:40;transform:translateY(105%);transition:transform .25s;box-shadow:0 -10px 30px rgba(0,0,0,.25)}aside.open{transform:none}}
+.fg{margin-bottom:16px}
+.fl,.fg label{display:block;font-size:12px;font-weight:600;color:var(--mute);margin-bottom:6px}
+.fg select,.fg input{width:100%;height:42px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 10px;font-size:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:16px;padding:6px 10px;font-size:13px;cursor:pointer;min-height:34px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.clear{background:none;border:0;color:var(--red);cursor:pointer;padding:6px 0;font-weight:600}
+.sheethead{display:none}
+@media(max-width:900px){.sheethead{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:35;display:none}.scrim.on{display:block}
+</style>
+<div class="wrap">
+<aside id="filters" aria-label="Filters">
+ <div class="sheethead"><h2 style="margin:0;font-size:20px">Filters</h2><button class="ib" id="closeF">Done</button></div>
+ <div class="fg"><span class="fl">Year</span><div class="chips" id="fYear"></div></div>
+ <div class="fg"><span class="fl">Month</span><div class="chips" id="fMonth"></div></div>
+ <div class="fg"><span class="fl">Type</span><div class="chips" id="fType"></div></div>
+ <div class="fg"><label for="fGenre">Genre</label><select id="fGenre"></select></div>
+ <div class="fg"><label for="fCountry">Country</label><select id="fCountry"></select></div>
+ <div class="fg"><label for="fCast">Cast</label><input id="fCast" list="castList" placeholder="Type a name" autocomplete="off"><datalist id="castList"></datalist></div>
+ <div class="fg"><label for="fDir">Director / creator</label><input id="fDir" list="dirList" placeholder="Type a name" autocomplete="off"><datalist id="dirList"></datalist></div>
+ <button class="clear" id="clearF">Clear all filters</button>
+ <div class="onlyphone" style="margin-top:14px;display:none"></div>
+ <div class="fg onlyphone" style="margin-top:14px"><button class="ib" id="theme2" style="width:100%">◐ Switch light / dark</button></div>
+ <div class="fg onlyphone"><button class="ib" id="openS2" style="width:100%">⚙ Settings</button></div>
+</aside>
+<div class="scrim" id="scrim"></div>
+
+<main>
+<style>
+.stats{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 22px;margin:0 0 14px}
+.stats h2{font-size:clamp(28px,4vw,44px);line-height:1.05;margin:0;width:100%}
+.stat{font-size:14px;color:var(--mute)}.stat b{color:var(--ink);font-size:20px;font-family:Archivo;margin-right:4px}
+.bars{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;align-items:end;height:54px;margin:6px 0 4px}
+.bars button{border:0;background:var(--chip);border-radius:3px 3px 0 0;cursor:pointer;padding:0;position:relative}
+.bars button i{position:absolute;inset:auto 0 0 0;background:var(--red);border-radius:3px 3px 0 0;display:block}
+.bars button i.tv{background:var(--teal)}
+.bars button[aria-pressed=true]{outline:2px solid var(--ink)}
+.blab{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;font-size:11px;color:var(--mute);text-align:center;margin-bottom:6px}
+.legend{font-size:12px;color:var(--mute);display:flex;flex-wrap:wrap;gap:14px;margin-bottom:12px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.flags{border:1px solid var(--red);background:var(--card);border-radius:12px;padding:12px 14px;margin:0 0 18px;font-size:14px}
+.flags summary{cursor:pointer;font-weight:600}
+.flag{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.flag p{margin:0;flex:1 1 260px}
+.flag .ib{height:34px;font-size:13px}
+.active{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.active .chip{background:var(--chip)}
+.status{color:var(--mute);padding:30px 0;font-size:15px}
+.empty{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;max-width:560px}
+.empty h3{margin:0 0 6px;font-size:22px}
+</style>
+<section class="stats" id="stats"></section>
+<div id="bars"></div>
+<details class="flags" id="flags" hidden></details>
+<div class="active" id="active"></div>
+<div id="out"></div>
+<div id="more" style="height:1px"></div>
+</main>
+</div>
+<footer style="max-width:1400px;margin:auto;padding:0 16px 30px;color:var(--mute);font-size:12px">This product uses the TMDB API but is not endorsed or certified by TMDB.</footer>
+</div>
+
+<style>
+.month{display:flex;align-items:baseline;gap:10px;margin:26px 0 12px;border-bottom:2px solid var(--ink);padding-bottom:6px}
+.month h3{margin:0;font-size:22px}.month span{color:var(--mute);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}
+@media(max-width:480px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}}
+.tile{background:none;border:0;padding:0;text-align:left;cursor:pointer;display:block;width:100%}
+.post{position:relative;aspect-ratio:2/3;border-radius:8px;overflow:hidden;background:var(--chip);box-shadow:var(--shadow);transition:transform .15s}
+.tile:hover .post{transform:translateY(-3px)}
+.post img{width:100%;height:100%;object-fit:cover;display:block}
+.ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:10px;text-align:center;font:700 14px/1.2 Archivo;color:#fff}
+.num{position:absolute;top:6px;left:6px;background:rgba(10,10,12,.82);color:#fff;font:800 13px Archivo;padding:3px 7px;border-radius:6px}
+.kind{position:absolute;bottom:6px;left:6px;font-size:10px;font-weight:700;color:#fff;padding:2px 6px;border-radius:4px;background:var(--red);text-transform:uppercase;letter-spacing:.04em}
+.kind.tv{background:var(--teal)}
+.tt{font-weight:600;font-size:14px;line-height:1.25;margin-top:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ts{font-size:12px;color:var(--mute)}
+@media(max-width:480px){.tt{font-size:12.5px}.num{font-size:11px}}
+.list{display:flex;flex-direction:column;gap:8px}
+.row{display:grid;grid-template-columns:44px 64px minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 14px 8px 8px;cursor:pointer;text-align:left;width:100%}
+.row .n{font:800 18px Archivo;color:var(--mute);text-align:center}
+.row .post{border-radius:6px;box-shadow:none}
+.row h4{margin:0 0 2px;font-size:16px}
+.row p{margin:0;font-size:13px;color:var(--mute)}
+.row .d{font-size:13px;color:var(--mute);text-align:right;white-space:nowrap}
+.pill{display:inline-block;font-size:10px;font-weight:700;color:#fff;padding:1px 6px;border-radius:4px;background:var(--red);text-transform:uppercase;margin-right:6px;vertical-align:1px}.pill.tv{background:var(--teal)}
+@media(max-width:600px){.row{grid-template-columns:30px 54px minmax(0,1fr);gap:10px}.row .d{display:none}.row h4{font-size:15px}}
+</style>
+
+<!-- detail drawer -->
+<style>
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(520px,100%);background:var(--card);z-index:60;transform:translateX(105%);transition:transform .25s;overflow:auto;box-shadow:-10px 0 40px rgba(0,0,0,.25);padding-top:env(safe-area-inset-top)}
+.drawer.open{transform:none}
+.dscrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:55;display:none}.dscrim.on{display:block}
+.dtop{display:grid;grid-template-columns:140px minmax(0,1fr);gap:18px;padding:22px}
+.dtop h2{margin:0;font-size:26px;line-height:1.1}
+.ot{color:var(--mute);font-size:14px;margin:4px 0 10px}
+.meta{font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 12px}
+.dbody{padding:0 22px 28px}
+.syn{font-size:16px;line-height:1.6;margin:0 0 18px}
+.kv{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px 14px;font-size:14px;margin:0 0 18px}
+.kv dt{color:var(--mute)}.kv dd{margin:0}
+.lnk{background:none;border:0;padding:0;color:var(--ink);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px;cursor:pointer;font-size:14px;text-align:left}
+.lnk:hover{text-decoration-color:var(--red)}
+.dact{display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);padding-top:16px}
+.close{position:absolute;top:calc(10px + env(safe-area-inset-top));right:10px}
+.editdate{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.editdate input{height:42px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:0 10px;font-size:16px}
+@media(max-width:480px){.dtop{grid-template-columns:110px minmax(0,1fr);padding:18px 16px}.dtop h2{font-size:22px}.dbody{padding:0 16px 24px}.kv{grid-template-columns:100px minmax(0,1fr)}}
+</style>
+<div class="dscrim" id="dscrim"></div>
+<div class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="Title details"></div>
+
+<!-- modals: log/find, import, settings, confirm -->
+<style>
+.modal{position:fixed;inset:0;z-index:70;display:none;align-items:flex-start;justify-content:center;background:rgba(0,0,0,.45);padding:50px 14px;overflow:auto}
+.modal.on{display:flex}
+.mb{background:var(--card);border-radius:16px;width:min(680px,100%);padding:18px 18px 22px;box-shadow:var(--shadow)}
+.mh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.mh h2{margin:0;font-size:21px}
+.mb .sin{width:100%;height:46px;border:1px solid var(--line);border-radius:12px;padding:0 14px;font-size:16px;background:var(--bg)}
+.res{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.res .post{border-radius:4px;box-shadow:none}
+.res h4{margin:0;font-size:15px}.res p{margin:0;font-size:12px;color:var(--mute)}
+.prog{height:6px;background:var(--chip);border-radius:3px;overflow:hidden;margin:10px 0}.prog i{display:block;height:100%;background:var(--red);width:0;transition:width .2s}
+.sec{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+.sec h3{margin:0 0 10px;font-size:16px}
+.kvs{font-size:14px;color:var(--mute);margin:0 0 10px}
+.toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 8px 8px 16px;border-radius:22px;z-index:90;font-size:14px;display:none;align-items:center;gap:10px;max-width:92vw}
+.toast button{background:none;border:1px solid color-mix(in srgb,var(--bg) 40%,transparent);color:var(--bg);border-radius:16px;padding:4px 12px;cursor:pointer;font-weight:600}
+.toast.on{display:flex}
+</style>
+<div class="modal" id="logbox" role="dialog" aria-modal="true" aria-labelledby="logTitle">
+ <div class="mb">
+  <div class="mh"><h2 id="logTitle">Log something you've watched</h2><button class="ib" data-close="logbox">Close</button></div>
+  <input class="sin" id="lq" type="search" placeholder="Search TMDB — films and TV" autocomplete="off">
+  <p class="hint" id="logHint">One tap logs it as watched today. You can change the date afterwards.</p>
+  <div id="lres"></div>
+ </div>
+</div>
+
+<div class="modal" id="importbox" role="dialog" aria-modal="true" aria-labelledby="impTitle">
+ <div class="mb">
+  <div class="mh"><h2 id="impTitle">Import from IMDb</h2><button class="ib" data-close="importbox">Close</button></div>
+  <div id="imp1">
+   <p class="kvs">Pick your IMDb list exports for one year, e.g. <b>2025 Movies.xlsx</b> and <b>2025 TV Shows.xlsx</b>. .xlsx and .csv both work.</p>
+   <div class="field"><label for="iFiles">Files</label><input id="iFiles" type="file" multiple accept=".xlsx,.xls,.csv"></div>
+   <div class="field"><label for="iYear">Watch year</label><input id="iYear" inputmode="numeric" maxlength="4" placeholder="e.g. 2025"></div>
+   <label style="display:flex;gap:8px;align-items:center;font-size:14px;margin-bottom:6px"><input type="checkbox" id="iApprox"> Dates in these files are only approximate</label>
+   <label style="display:flex;gap:8px;align-items:center;font-size:14px;margin-bottom:12px"><input type="checkbox" id="iRefresh"> Refresh details for titles already in this year</label>
+   <div class="err" id="iErr" role="alert"></div>
+   <button class="ib primary" id="iGo">Read files and fetch details</button>
+  </div>
+  <div id="imp2" hidden>
+   <p class="kvs" id="iProgTxt">Reading…</p><div class="prog"><i id="iProg"></i></div>
+  </div>
+  <div id="imp3" hidden></div>
+ </div>
+</div>
+
+<div class="modal" id="setbox" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+ <div class="mb">
+  <div class="mh"><h2 id="setTitle">Settings</h2><button class="ib" data-close="setbox">Close</button></div>
+  <p class="kvs" id="setInfo"></p>
+  <div style="display:flex;flex-wrap:wrap;gap:8px">
+   <button class="ib primary" id="goImport">Import from IMDb</button>
+   <button class="ib" id="goSync">Sync now</button>
+  </div>
+  <form class="sec" id="setForm" autocomplete="off">
+   <h3>Update connection</h3>
+   <div class="field"><label for="uOwner">GitHub username</label><input id="uOwner" autocapitalize="off" spellcheck="false"></div>
+   <div class="field"><label for="uRepo">Data repository</label><input id="uRepo" autocapitalize="off" spellcheck="false"></div>
+   <div class="field"><label for="uToken">New access token (leave blank to keep)</label><input id="uToken" type="password" spellcheck="false"></div>
+   <div class="field"><label for="uTmdb">New TMDB key (leave blank to keep)</label><input id="uTmdb" type="password" spellcheck="false"></div>
+   <div class="field"><label for="uPass">New passcode (leave blank to keep)</label><input id="uPass" type="password"></div>
+   <div class="err" id="uErr" role="alert"></div>
+   <button class="ib primary">Check and save</button>
+  </form>
+  <div class="sec"><h3>This device</h3>
+   <button class="ib" id="lockNow">Lock now</button>
+   <button class="ib" id="forget">Forget this device</button>
+   <p class="hint">Forgetting clears the passcode, token and cached copy from this browser only. Your data on GitHub is untouched.</p>
+  </div>
+ </div>
+</div>
+
+<div class="modal" id="confirmbox" role="alertdialog" aria-modal="true" aria-labelledby="cTitle">
+ <div class="mb" style="width:min(440px,100%)">
+  <h2 id="cTitle" style="margin:0 0 8px;font-size:20px"></h2>
+  <p id="cText" class="kvs"></p>
+  <div style="display:flex;gap:8px;justify-content:flex-end"><button class="ib" id="cNo">Cancel</button><button class="ib primary" id="cYes">OK</button></div>
+ </div>
+</div>
+<div class="toast" id="toast" role="status"><span id="toastTxt"></span><button id="toastBtn" hidden>Undo</button></div>
+
+<script>
+{
+/* ============================================================
+   Screen Log — single-file app. See "Screen Log build spec.md".
+   ============================================================ */
+const API='https://api.themoviedb.org/3',IMG='https://image.tmdb.org/t/p/',GH='https://api.github.com';
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MONL=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const GENRE_SPLIT={'Action & Adventure':['Action','Adventure'],'Sci-Fi & Fantasy':['Science Fiction','Fantasy'],'War & Politics':['War','Politics']};
+// Starter hand corrections. Saved to data/overrides.json on first save; the repo copy wins afterwards.
+const DEFAULT_OVR={
+ // Keys are an IMDb ID, or IMDb ID@date for a single viewing (e.g. a later season).
+ // {skip:true} leaves one IMDb row out of imports; {season:n} marks a viewing as a specific season.
+ 'tt26450613@2026-06-28':{skip:true},
+ tt38095741:{tmdb:['tv',299157],patch:{altTitles:['A History of Losers'],originalTitle:'찌질의 역사',countries:['KR'],language:'ko'}},
+ tt15402976:{manual:{kind:'tv',title:'Untold',originalTitle:'Untold',altTitles:[],year:'2021',poster:'/4tWM1aIzhCvr1MoXpTroU8TFLrJ.jpg',synopsis:'Netflix anthology of feature-length sports documentaries, each telling the inside story of a scandal, upset or fall from grace.',genres:['Documentary'],countries:['US'],language:'en',runtime:null,seasons:null,episodes:null,network:'Netflix',cast:[],people:['Chapman Way','Maclain Way'],peopleLabel:'Creators'}}
+};
+const K_CFG='sl-config',K_CACHE='sl-cache-v1',K_PREF='sl-pref',K_UNLOCK='sl-unlocked';
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const ss={get(k){try{return sessionStorage.getItem(k)}catch(e){return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch(e){}}};
+let cn;try{cn=new Intl.DisplayNames(['en-GB'],{type:'region'})}catch(e){}
+const cname=c=>{try{return cn?cn.of(c):c}catch(e){return c}};
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const niceDate=s=>`${+s.slice(8)} ${MONL[+s.slice(5,7)-1]} ${s.slice(0,4)}`;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function sha256(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function b64enc(str){const by=new TextEncoder().encode(str);let bin='';for(let i=0;i<by.length;i+=0x8000)bin+=String.fromCharCode.apply(null,by.subarray(i,i+0x8000));return btoa(bin)}
+function b64dec(b){const bin=atob(b.replace(/\s/g,''));const by=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)by[i]=bin.charCodeAt(i);return new TextDecoder().decode(by)}
+
+let cfg=ls.get(K_CFG);
+const pref=Object.assign({view:'tile',theme:''},ls.get(K_PREF)||{});
+if(pref.theme)document.documentElement.dataset.theme=pref.theme;
+
+/* ---------- TMDB ---------- */
+const tm=(path,key=cfg&&cfg.tmdb)=>fetch(API+path+(path.includes('?')?'&':'?')+'api_key='+encodeURIComponent(key)).then(async r=>{if(!r.ok)throw new Error('TMDB '+r.status);return r.json()});
+
+/* ---------- GitHub ---------- */
+function ghErr(status){
+ const m={401:'GitHub rejected the access token (401). It may have expired, or lacks Contents: Read and write on the data repo. Update it in Settings.',403:'GitHub refused the request (403). Check the token permissions, or wait a minute if you hit a rate limit.',404:'Repo or file not found (404). Check the username and repository name in Settings.'};
+ const e=new Error(m[status]||`GitHub error ${status}.`);e.status=status;return e;
+}
+const ghUrl=p=>`${GH}/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${p}`;
+const ghH=raw=>({Authorization:'Bearer '+cfg.token,Accept:raw?'application/vnd.github.raw+json':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'});
+async function ghGet(path){
+ const r=await fetch(ghUrl(path)+'?t='+Date.now(),{headers:ghH(),cache:'no-store'});
+ if(r.status==404)return null; if(!r.ok)throw ghErr(r.status);
+ const m=await r.json();let text;
+ if(m.content&&m.encoding=='base64')text=b64dec(m.content);
+ else{const r2=await fetch(ghUrl(path)+'?t='+Date.now(),{headers:ghH(true),cache:'no-store'});if(!r2.ok)throw ghErr(r2.status);text=await r2.text()}
+ return {sha:m.sha,data:JSON.parse(text)};
+}
+async function ghPut(path,data,sha,msg){
+ const body={message:msg,content:b64enc(JSON.stringify(data,null,1))};if(sha)body.sha=sha;
+ const r=await fetch(ghUrl(path),{method:'PUT',headers:{...ghH(),'Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(r.status==409||r.status==422){const e=new Error('conflict');e.conflict=true;throw e}
+ if(!r.ok)throw ghErr(r.status);
+ return (await r.json()).content.sha;
+}
+
+/* ---------- Store: per-year files + pending ops (survive reloads and conflicts) ---------- */
+const S={index:{version:1,years:[]},indexSha:null,indexDirty:false,years:{},ovr:{},ovrSha:null,ovrDirty:false,pending:{}};
+function loadCache(){const c=ls.get(K_CACHE);if(!c)return;Object.assign(S,{index:c.index||S.index,indexSha:c.indexSha||null,indexDirty:!!c.indexDirty,years:c.years||{},ovr:c.ovr||{},ovrSha:c.ovrSha||null,ovrDirty:!!c.ovrDirty,pending:c.pending||{}})}
+function saveCache(){ls.set(K_CACHE,{index:S.index,indexSha:S.indexSha,indexDirty:S.indexDirty,years:S.years,ovr:S.ovr,ovrSha:S.ovrSha,ovrDirty:S.ovrDirty,pending:S.pending})}
+function applyOp(list,op){const i=list.findIndex(e=>e.id==(op.t=='put'?op.e.id:op.id));if(op.t=='put'){if(i>=0)list[i]=op.e;else list.push(op.e)}else if(i>=0)list.splice(i,1)}
+function ovr(){return Object.assign({},DEFAULT_OVR,S.ovr)}
+function change(ops){ // ops: [{year,t:'put',e}|{year,t:'del',id}]
+ for(const o of ops){
+  const y=o.year;if(!S.years[y])S.years[y]={sha:null,entries:[]};
+  applyOp(S.years[y].entries,o);(S.pending[y]=S.pending[y]||[]).push({t:o.t,e:o.e,id:o.id});
+  if(!S.index.years.includes(y)){S.index.years.push(y);S.index.years.sort();S.indexDirty=true}
+ }
+ saveCache();rebuild();scheduleSave();
+}
+function setOverride(imdb,val){if(!imdb)return;S.ovr[imdb]=val;S.ovrDirty=true;saveCache();scheduleSave()}
+let saveT,saving=false,again=false;
+function scheduleSave(){clearTimeout(saveT);setDot('saving');saveT=setTimeout(saveAll,1500)}
+const hasPending=()=>S.indexDirty||S.ovrDirty||Object.values(S.pending).some(a=>a.length);
+async function saveAll(){
+ if(!cfg)return;if(saving){again=true;return}saving=true;setDot('saving');
+ try{
+  for(const y of Object.keys(S.pending)){if(S.pending[y].length)await saveYear(y)}
+  if(S.ovrDirty)await saveOvr();
+  if(S.indexDirty)await saveIndex();
+  setDot('ok');hideBanner();
+ }catch(e){setDot('err',e.message);if(!e.status||e.status>=500||e.status==403)setTimeout(()=>{if(hasPending())saveAll()},20000)}
+ finally{saving=false;saveCache();if(again){again=false;saveAll()}}
+}
+async function saveYear(y){
+ const ops=S.pending[y].slice(),Y=S.years[y],msg=`Screen Log: update ${y} (${ops.length} change${ops.length>1?'s':''})`;
+ try{Y.sha=await ghPut(`data/${y}.json`,{year:y,entries:Y.entries},Y.sha,msg)}
+ catch(e){
+  if(!e.conflict)throw e;
+  const r=await ghGet(`data/${y}.json`);const list=r?r.data.entries:[];ops.forEach(o=>applyOp(list,o));Y.entries=list;Y.sha=r?r.sha:null;
+  Y.sha=await ghPut(`data/${y}.json`,{year:y,entries:Y.entries},Y.sha,msg);
+ }
+ S.pending[y]=S.pending[y].slice(ops.length);saveCache();
+}
+async function saveIndex(){
+ const body=()=>({version:1,years:S.index.years,updated:new Date().toISOString()});
+ try{S.indexSha=await ghPut('data/index.json',body(),S.indexSha,'Screen Log: update index')}
+ catch(e){if(!e.conflict)throw e;const r=await ghGet('data/index.json');if(r){S.index.years=[...new Set([...r.data.years,...S.index.years])].sort();S.indexSha=r.sha}else S.indexSha=null;S.indexSha=await ghPut('data/index.json',body(),S.indexSha,'Screen Log: update index')}
+ S.indexDirty=false;
+}
+async function saveOvr(){
+ const full=()=>Object.assign({},DEFAULT_OVR,S.ovr);
+ try{S.ovrSha=await ghPut('data/overrides.json',full(),S.ovrSha,'Screen Log: update overrides')}
+ catch(e){if(!e.conflict)throw e;const r=await ghGet('data/overrides.json');if(r){S.ovr=Object.assign({},r.data,S.ovr);S.ovrSha=r.sha}else S.ovrSha=null;S.ovrSha=await ghPut('data/overrides.json',full(),S.ovrSha,'Screen Log: update overrides')}
+ S.ovrDirty=false;
+}
+let syncing=false;
+async function syncDown(){
+ if(!cfg||syncing)return;syncing=true;setDot('saving');
+ try{
+  if(hasPending())await saveAll();
+  const [idx,ov]=await Promise.all([ghGet('data/index.json'),ghGet('data/overrides.json')]);
+  if(idx){S.index={version:1,years:[...new Set([...idx.data.years,...(S.indexDirty?S.index.years:[])])].sort()};S.indexSha=idx.sha}
+  if(ov){S.ovr=Object.assign({},ov.data,S.ovrDirty?S.ovr:{});S.ovrSha=ov.sha}
+  await Promise.all(S.index.years.map(async y=>{const f=await ghGet(`data/${y}.json`);if(f){const list=f.data.entries||[];(S.pending[y]||[]).forEach(o=>applyOp(list,o));S.years[y]={sha:f.sha,entries:list}}}));
+  saveCache();setDot(hasPending()?'saving':'ok');hideBanner();rebuild();
+ }catch(e){setDot('err',e.message)}
+ finally{syncing=false}
+}
+function setDot(state,msg){const d=$('dot');d.className='dot'+(state=='ok'?'':' '+state);d.title=state=='ok'?'Saved':state=='saving'?'Saving…':'Not synced: '+msg;if(state=='err'&&msg)showBanner(msg+' Your changes are kept on this device and will be retried.')}
+function showBanner(t){$('bannerTxt').textContent=t;$('banner').hidden=false}
+function hideBanner(){$('banner').hidden=true}
+
+/* ---------- Entry builder (shared by import, logging and find-match; reusable by a separate log tool) ----------
+   buildEntry({imdb, tmdb:[kind,id]?, watched:'YYYY-MM-DD', watchYear:'YYYY', source, dateApprox, imdbKind?})
+   -> a complete entry (see spec §5.2), with entry.flag set when Ola needs to decide something. */
+async function buildEntry({imdb=null,tmdb=null,watched,watchYear,source,dateApprox=false,imdbKind=null,fallbackTitle=''}){
+ const O=ovr(),o=imdb?Object.assign({},O[imdb]||{},O[imdb+'@'+watched]||{}):{};
+ const base={imdb,watched,dateApprox,source,notes:''};
+ const idOf=(kind,id)=>`e_${watchYear}_${imdb||('tmdb'+kind[0]+id)}`;
+ if(o.manual)return {...o.manual,...base,id:idOf(o.manual.kind,0),tmdb:null,manual:true};
+ let kind,id;
+ if(o.tmdb)[kind,id]=o.tmdb;else if(tmdb)[kind,id]=tmdb;
+ else if(imdb){const f=await tm(`/find/${imdb}?external_source=imdb_id`);if(f.tv_results&&f.tv_results.length){kind='tv';id=f.tv_results[0].id}else if(f.movie_results&&f.movie_results.length){kind='movie';id=f.movie_results[0].id}}
+ if(!id)return {...base,id:idOf(imdbKind||'movie',0),tmdb:null,kind:imdbKind||'movie',title:fallbackTitle||imdb,originalTitle:'',altTitles:[],year:'',poster:null,synopsis:'',genres:[],countries:[],language:'',runtime:null,seasons:null,episodes:null,network:null,cast:[],people:[],peopleLabel:'Director',manual:false,flag:'nomatch'};
+ const d=await tm(`/${kind}/${id}?append_to_response=${kind=='tv'?'aggregate_credits,external_ids':'credits,external_ids'}`);
+ const cr=(kind=='tv'?d.aggregate_credits:d.credits)||{};
+ let people,label;
+ if(kind=='movie'){people=(cr.crew||[]).filter(c=>c.job=='Director').map(c=>c.name);label='Director'}
+ else{people=(d.created_by||[]).map(c=>c.name);label=people.length>1?'Creators':'Creator';
+  if(!people.length){people=(cr.crew||[]).filter(c=>(c.jobs||[]).some(x=>x.job=='Director')).sort((a,b)=>b.total_episode_count-a.total_episode_count).slice(0,1).map(c=>c.name);label='Director'}}
+ const genres=[...new Set([].concat(...(d.genres||[]).map(g=>GENRE_SPLIT[g.name]||[g.name])))];
+ const e={...base,imdb:imdb||(d.external_ids&&d.external_ids.imdb_id)||null,tmdb:d.id,kind,
+  title:d.title||d.name||fallbackTitle,originalTitle:d.original_title||d.original_name||'',altTitles:[],
+  year:(d.release_date||d.first_air_date||'').slice(0,4),poster:d.poster_path||null,synopsis:d.overview||'',genres,
+  countries:kind=='tv'?(d.origin_country||[]):(d.production_countries||[]).map(c=>c.iso_3166_1),language:d.original_language||'',
+  runtime:d.runtime||((d.episode_run_time||[])[0])||null,seasons:kind=='tv'?d.number_of_seasons||null:null,episodes:kind=='tv'?d.number_of_episodes||null:null,
+  network:kind=='tv'?((d.networks||[])[0]||{}).name||null:null,cast:(cr.cast||[]).slice(0,10).map(c=>c.name),people,peopleLabel:label,manual:false};
+ Object.assign(e,o.patch||{});
+ if(kind=='tv'&&o.season){try{const sz=await tm(`/tv/${d.id}/season/${o.season}`);e.season=o.season;e.poster=sz.poster_path||e.poster;e.synopsis=sz.overview||e.synopsis;e.episodes=(sz.episodes||[]).length||e.episodes;e.seasons=null;if(sz.air_date)e.year=sz.air_date.slice(0,4)}catch(err){e.season=o.season}}
+ e.id=`e_${watchYear}_${e.imdb||('tmdb'+kind[0]+d.id)}`;
+ if(imdbKind&&imdbKind!=kind)e.flag='typemismatch';
+ else if(kind=='tv'&&e.episodes&&e.episodes<2)e.flag='oneep';
+ return e;
+}
+async function pool(items,n,fn,onEach){let i=0,done=0;const out=new Array(items.length);await Promise.all(Array.from({length:n},async()=>{while(i<items.length){const k=i++;for(let a=0;a<3;a++){try{out[k]=await fn(items[k]);break}catch(e){out[k]={error:e.message};await sleep(800*(a+1))}}onEach&&onEach(++done)}}));return out}
+
+/* ---------- View state ---------- */
+let DATA=[];
+const st={year:null,months:new Set(),type:'all',genre:'',country:'',cast:'',dir:'',q:''};
+let limit=150;
+function rebuild(){
+ DATA=[];for(const y of Object.keys(S.years))S.years[y].entries.forEach((e,i)=>DATA.push(Object.assign(e,{_y:y,_i:i})));
+ const per={};[...DATA].sort((a,b)=>a._y.localeCompare(b._y)||a.watched.localeCompare(b.watched)||a._i-b._i).forEach(e=>{per[e._y]=(per[e._y]||0)+1;e._n=per[e._y]});
+ const years=Object.keys(S.years).filter(y=>S.years[y].entries.length).sort();
+ if(st.year===null||(st.year&&!years.includes(st.year))){const cy=String(new Date().getFullYear());st.year=years.includes(cy)?cy:(years[years.length-1]||'')}
+ buildFilters(years);render();
+}
+function matches(x,skip){
+ if(st.year&&x._y!=st.year)return false;
+ if(skip!='month'&&st.months.size&&!st.months.has(+x.watched.slice(5,7)-1))return false;
+ if(st.type!='all'&&x.kind!=st.type)return false;
+ if(st.genre&&!x.genres.includes(st.genre))return false;
+ if(st.country&&!x.countries.includes(st.country))return false;
+ const has=(a,v)=>a.some(n=>n.toLowerCase().includes(v.toLowerCase()));
+ if(st.cast&&!has(x.cast,st.cast))return false;
+ if(st.dir&&!has(x.people,st.dir))return false;
+ if(st.q&&!has([x.title,x.originalTitle,...(x.altTitles||[]),...x.cast,...x.people].filter(Boolean),st.q))return false;
+ return true;
+}
+function poster(x,size){
+ if(x.poster)return `<img loading="lazy" src="${IMG}${size}${esc(x.poster)}" alt="">`;
+ let h=0;for(const c of x.title||'')h=(h*31+c.charCodeAt(0))%360;
+ return `<div class="ph" style="background:hsl(${h} 35% 40%)">${esc(x.title)}</div>`;
+}
+function options(sel,vals,label,fmt=v=>v){const cur=sel.value;sel.innerHTML=`<option value="">${label}</option>`+vals.map(v=>`<option value="${esc(v)}">${esc(fmt(v))}</option>`).join('');sel.value=vals.includes(cur)?cur:''}
+function buildFilters(years){
+ $('fYear').innerHTML=`<button class="chip" data-y="*">All years</button>`+[...years].reverse().map(y=>`<button class="chip" data-y="${y}">${y}</button>`).join('');
+ $('fType').innerHTML=[['all','All'],['movie','Films'],['tv','TV']].map(([v,l])=>`<button class="chip" data-t="${v}">${l}</button>`).join('');
+ $('fMonth').innerHTML=MON.map((m,i)=>`<button class="chip" data-m="${i}">${m}</button>`).join('');
+ const cnt=k=>{const m={};DATA.forEach(x=>(x[k]||[]).forEach(v=>m[v]=(m[v]||0)+1));return Object.keys(m).sort((a,b)=>m[b]-m[a]||a.localeCompare(b))};
+ options($('fGenre'),cnt('genres').sort(),'All genres');
+ options($('fCountry'),cnt('countries'),'All countries',cname);
+ $('castList').innerHTML=cnt('cast').slice(0,800).map(v=>`<option value="${esc(v)}">`).join('');
+ $('dirList').innerHTML=cnt('people').slice(0,800).map(v=>`<option value="${esc(v)}">`).join('');
+}
+function render(){
+ [...$('fYear').children].forEach(b=>b.setAttribute('aria-pressed',(st.year||'*')==b.dataset.y));
+ [...$('fType').children].forEach(b=>b.setAttribute('aria-pressed',st.type==b.dataset.t));
+ [...$('fMonth').children].forEach(b=>b.setAttribute('aria-pressed',st.months.has(+b.dataset.m)));
+ if(!DATA.length){
+  $('stats').innerHTML='';$('bars').innerHTML='';$('flags').hidden=true;$('active').innerHTML='';
+  $('out').innerHTML=`<div class="empty"><h3>Your log is empty</h3><p class="kvs">Import your IMDb history to start, or tap <b>+ Log</b> to add something you've just watched.</p><button class="ib primary" id="emptyImport">Import from IMDb</button></div>`;
+  return;
+ }
+ const items=DATA.filter(x=>matches(x)).sort((a,b)=>b.watched.localeCompare(a.watched)||b._n-a._n);
+ const scope=DATA.filter(x=>!st.year||x._y==st.year);
+ const films=items.filter(x=>x.kind=='movie').length,tv=items.length-films;
+ const filtered=items.length!=scope.length;
+ const topC=(()=>{const m={};items.forEach(x=>x.countries.slice(0,1).forEach(c=>m[c]=(m[c]||0)+1));const k=Object.keys(m).sort((a,b)=>m[b]-m[a])[0];return k?`${esc(cname(k))} <b style="font-size:inherit;font-family:inherit">${Math.round(m[k]/items.length*100)}%</b>`:'—'})();
+ const label=st.year||'All years',pl=n=>`title${n==1?'':'s'}`;
+ $('stats').innerHTML=`<h2>${filtered?`${items.length} of ${scope.length} ${pl(scope.length)}`:`${label}: ${scope.length} ${pl(scope.length)}`}</h2><span class="stat"><b>${films}</b>film${films==1?'':'s'}</span><span class="stat"><b>${tv}</b>TV show${tv==1?'':'s'}</span><span class="stat">Top country: ${topC}</span>`;
+ const poolM=DATA.filter(x=>matches(x,'month'));const mm=MON.map((_,i)=>poolM.filter(x=>+x.watched.slice(5,7)-1==i));const max=Math.max(1,...mm.map(a=>a.length));
+ $('bars').innerHTML=`<div class="bars">${mm.map((a,i)=>{const f=a.filter(x=>x.kind=='movie').length;return `<button data-m="${i}" aria-pressed="${st.months.has(i)}" aria-label="${MONL[i]}: ${a.length}" title="${MONL[i]}: ${a.length} (${f} films, ${a.length-f} TV)" style="height:${Math.max(6,a.length/max*100)}%"><i class="tv" style="height:100%"></i><i style="height:${a.length?f/a.length*100:0}%"></i></button>`}).join('')}</div><div class="blab">${MON.map((m,i)=>`<span>${m}<br>${mm[i].length}</span>`).join('')}</div><div class="legend"><span><i style="background:var(--red)"></i>Films</span><span><i style="background:var(--teal)"></i>TV</span><span>Tap a month to filter${st.year?'':' (all years combined)'}</span></div>`;
+ // flags
+ const fl=DATA.filter(x=>x.flag);
+ $('flags').hidden=!fl.length;
+ if(fl.length){const open=$('flags').open;$('flags').innerHTML=`<summary>${fl.length} title${fl.length>1?'s':''} need${fl.length>1?'':'s'} your decision</summary>${fl.map(x=>`<div class="flag"><p><b>${esc(x.title)}</b> (${x._y}) — ${flagText(x)}</p><button class="ib" data-act="keep" data-e="${esc(x.id)}">Keep</button><button class="ib" data-act="move" data-e="${esc(x.id)}">Move to ${x.kind=='tv'?'Films':'TV'}</button><button class="ib" data-act="find" data-e="${esc(x.id)}">Find match</button><button class="ib" data-act="remove" data-e="${esc(x.id)}">Remove</button></div>`).join('')}`;$('flags').open=open}
+ // active chips
+ const act=[];st.months.forEach(m=>act.push(['m'+m,MONL[m]]));
+ if(st.type!='all')act.push(['type',st.type=='tv'?'TV':'Films']);if(st.genre)act.push(['genre',st.genre]);if(st.country)act.push(['country',cname(st.country)]);
+ if(st.cast)act.push(['cast','Cast: '+st.cast]);if(st.dir)act.push(['dir','Director/creator: '+st.dir]);if(st.q)act.push(['q','“'+st.q+'”']);
+ $('active').innerHTML=act.map(([k,l])=>`<button class="chip" data-x="${k}">${esc(l)} ✕</button>`).join('');
+ $('fCount').textContent=act.length?`(${act.length})`:'';
+ if(!items.length){$('out').innerHTML='<div class="status">Nothing matches those filters.</div>';return}
+ const shown=items.slice(0,limit);
+ const groups=[];shown.forEach(x=>{const k=x.watched.slice(0,7);let g=groups[groups.length-1];if(!g||g.k!=k)groups.push(g={k,a:[]});g.a.push(x)});
+ const total=k=>items.filter(x=>x.watched.startsWith(k)).length;
+ $('out').innerHTML=groups.map(g=>`<div class="month"><h3>${MONL[+g.k.slice(5)-1]} ${g.k.slice(0,4)}</h3><span>${total(g.k)} ${pl(total(g.k))}</span></div>`+(pref.view=='tile'?`<div class="grid">${g.a.map(tile).join('')}</div>`:`<div class="list">${g.a.map(row).join('')}</div>`)).join('')+(items.length>limit?`<div class="status">Loading more…</div>`:'');
+ render.more=items.length>limit;
+}
+const flagText=x=>x.flag=='nomatch'?'no TMDB match for this IMDb ID, so there is no poster or details. Use Find match, keep it as it is, or remove it.':x.flag=='typemismatch'?`IMDb and TMDB disagree on whether this is a film or TV. It's filed as ${x.kind=='tv'?'TV':'a film'}.`:x.flag=='oneep'?`filed as TV but has only ${x.episodes} episode. Your rule says TV needs 2 or more.`:'needs checking.';
+const kindTag=x=>x.kind=='tv'?'TV':'Film';
+const tile=x=>`<button class="tile" data-id="${esc(x.id)}"><div class="post">${poster(x,'w342')}<span class="num">#${x._n}</span><span class="kind ${x.kind=='tv'?'tv':''}">${kindTag(x)}</span></div><div class="tt">${esc(x.title)}</div><div class="ts">${x.season?`Season ${x.season} · `:''}${esc(x.year)}${x.countries[0]?' · '+esc(cname(x.countries[0])):''}</div></button>`;
+const row=x=>`<button class="row" data-id="${esc(x.id)}"><span class="n">${x._n}</span><div class="post">${poster(x,'w154')}</div><div><h4>${esc(x.title)}${x.season?` <span style="font-weight:500;color:var(--mute)">· Season ${x.season}</span>`:''}</h4><p><span class="pill ${x.kind=='tv'?'tv':''}">${kindTag(x)}</span>${esc(x.year)}${x.genres.length?' · '+esc(x.genres.slice(0,3).join(', ')):''}${x.people.length?' · '+esc(x.people[0]):''}</p></div><span class="d">${+x.watched.slice(8)} ${MON[+x.watched.slice(5,7)-1]}${x.dateApprox?' ≈':''}</span></button>`;
+new IntersectionObserver(es=>{if(es[0].isIntersecting&&render.more){limit+=150;render()}},{rootMargin:'800px'}).observe($('more'));
+
+/* ---------- Detail drawer ---------- */
+let openId=null;
+function openDetail(id){
+ const x=DATA.find(d=>d.id==id);if(!x)return;openId=id;
+ const link=(a,attr)=>a.map(n=>`<button class="lnk" data-${attr}="${esc(n)}">${esc(n)}</button>`).join(', ');
+ const det=x.kind=='tv'?[x.season&&`Season ${x.season}`,x.seasons&&`${x.seasons} season${x.seasons>1?'s':''}`,x.episodes&&`${x.episodes} episodes`,x.network].filter(Boolean).join(' · '):(x.runtime?`${Math.floor(x.runtime/60)}h ${x.runtime%60}m`:'');
+ const alt=[x.originalTitle&&x.originalTitle!=x.title?x.originalTitle:'',...(x.altTitles||[])].filter(Boolean).join(' · ');
+ $('drawer').innerHTML=`<button class="ib close" id="dclose" aria-label="Close">✕</button>
+ <div class="dtop"><div class="post">${poster(x,'w342')}</div><div><span class="pill ${x.kind=='tv'?'tv':''}">${kindTag(x)}</span><h2 style="margin-top:8px">${esc(x.title)}</h2>${alt?`<div class="ot">${esc(alt)}</div>`:'<div style="height:10px"></div>'}<div class="meta"><span>${esc(x.year)}</span><span>${esc(det)}</span></div><p class="meta" style="margin-top:12px"><span>#${x._n} of ${x._y} · watched ${niceDate(x.watched)}${x.dateApprox?' (approx.)':''}</span></p></div></div>
+ <div class="dbody">${x.synopsis?`<p class="syn">${esc(x.synopsis)}</p>`:'<p class="syn kvs">No synopsis on TMDB.</p>'}
+ <dl class="kv">${x.people.length?`<dt>${esc(x.peopleLabel)}</dt><dd>${link(x.people,'fd')}</dd>`:''}${x.cast.length?`<dt>Cast</dt><dd>${link(x.cast,'fp')}</dd>`:''}${x.genres.length?`<dt>Genres</dt><dd>${link(x.genres,'fg')}</dd>`:''}${x.countries.length?`<dt>Country</dt><dd>${x.countries.map(c=>`<button class="lnk" data-fc="${esc(c)}">${esc(cname(c))}</button>`).join(', ')}</dd>`:''}</dl>
+ <div class="dact"><button class="ib" id="dEdit">Edit date</button><button class="ib" data-act="move" data-e="${esc(x.id)}">Move to ${x.kind=='tv'?'Films':'TV'}</button><button class="ib" data-act="remove" data-e="${esc(x.id)}">Remove</button>${x.imdb?`<a class="ib" href="https://www.imdb.com/title/${esc(x.imdb)}/" target="_blank" rel="noopener">IMDb ↗</a>`:''}${x.tmdb?`<a class="ib" href="https://www.themoviedb.org/${x.kind}/${x.tmdb}" target="_blank" rel="noopener">TMDB ↗</a>`:''}</div>
+ <div class="editdate" id="dEditBox" hidden><input type="date" id="dDate" value="${x.watched}" max="${today()}"><label style="font-size:14px;display:flex;gap:6px;align-items:center"><input type="checkbox" id="dApprox" ${x.dateApprox?'checked':''}> approximate</label><button class="ib primary" id="dSave">Save date</button></div></div>`;
+ $('drawer').classList.add('open');$('dscrim').classList.add('on');$('dclose').focus();
+}
+function closeDetail(){$('drawer').classList.remove('open');$('dscrim').classList.remove('on');openId=null}
+const find=id=>DATA.find(d=>d.id==id);
+const clean=e=>{const c={...e};delete c._y;delete c._i;delete c._n;return c};
+function moveEntryDate(x,newDate,approx){
+ const ny=newDate.slice(0,4);
+ const ne=clean({...x,watched:newDate,dateApprox:approx});
+ if(ny==x._y){change([{year:ny,t:'put',e:ne}]);return ne.id}
+ ne.id=x.id.replace(/^e_\d{4}_/,`e_${ny}_`);
+ change([{year:x._y,t:'del',id:x.id},{year:ny,t:'put',e:ne}]);return ne.id;
+}
+
+/* ---------- Confirm, toast ---------- */
+function ask(title,text,yes='OK'){return new Promise(res=>{$('cTitle').textContent=title;$('cText').textContent=text;$('cYes').textContent=yes;$('confirmbox').classList.add('on');$('cYes').focus();const done=v=>{$('confirmbox').classList.remove('on');$('cYes').onclick=$('cNo').onclick=null;res(v)};$('cYes').onclick=()=>done(true);$('cNo').onclick=()=>done(false)})}
+let toastT;
+function toast(t,undo){$('toastTxt').textContent=t;$('toastBtn').hidden=!undo;$('toastBtn').onclick=()=>{undo();$('toast').classList.remove('on')};$('toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>$('toast').classList.remove('on'),undo?6000:2600)}
+
+/* ---------- Actions ---------- */
+async function act(kind,id){
+ const x=find(id);if(!x)return;
+ if(kind=='keep'){const e=clean(x);delete e.flag;change([{year:x._y,t:'put',e}]);toast('Kept: '+x.title)}
+ if(kind=='move'){const e=clean(x);e.kind=x.kind=='tv'?'movie':'tv';delete e.flag;change([{year:x._y,t:'put',e}]);if(openId==id)openDetail(id);toast(`Moved to ${e.kind=='tv'?'TV':'Films'}: ${x.title}`)}
+ if(kind=='remove'){if(!await ask('Remove this title?',`“${x.title}” will be removed from ${x._y}. You can log it again later.`,'Remove'))return;change([{year:x._y,t:'del',id}]);closeDetail();toast('Removed: '+x.title)}
+ if(kind=='find'){openLog({mode:'find',entry:x})}
+}
+
+/* ---------- Log / find match ---------- */
+let LRES=[],logMode={mode:'log'};
+function openLog(m={mode:'log'}){logMode=m;$('logTitle').textContent=m.mode=='find'?`Find the right match for “${m.entry.title}”`:"Log something you've watched";$('logHint').textContent=m.mode=='find'?'Pick the correct title. Its details will replace the current ones and the match is remembered.':'One tap logs it as watched today. You can change the date afterwards.';$('lq').value=m.mode=='find'?m.entry.title:'';$('lres').innerHTML='';$('logbox').classList.add('on');$('lq').focus();if(m.mode=='find')searchTmdb()}
+let lt;$('lq').oninput=()=>{clearTimeout(lt);lt=setTimeout(searchTmdb,300)};
+async function searchTmdb(){
+ const q=$('lq').value.trim();if(q.length<2){$('lres').innerHTML='';return}
+ try{const r=await tm('/search/multi?query='+encodeURIComponent(q)+'&include_adult=false');
+  LRES=(r.results||[]).filter(x=>x.media_type=='movie'||x.media_type=='tv').slice(0,12);
+  $('lres').innerHTML=LRES.map((x,i)=>`<div class="res"><div class="post">${x.poster_path?`<img src="${IMG}w92${esc(x.poster_path)}" alt="">`:''}</div><div><h4>${esc(x.title||x.name)}</h4><p><span class="pill ${x.media_type=='tv'?'tv':''}">${x.media_type=='tv'?'TV':'Film'}</span>${esc((x.release_date||x.first_air_date||'').slice(0,4))}${(x.original_title||x.original_name)!=(x.title||x.name)?' · '+esc(x.original_title||x.original_name):''}</p></div><button class="ib log" data-add="${i}">${logMode.mode=='find'?'Use':'Log'}</button></div>`).join('')||'<p class="kvs">No results.</p>';
+ }catch(e){$('lres').innerHTML=`<p class="err">Couldn't reach TMDB: ${esc(e.message)}</p>`}
+}
+async function pick(i,btn){
+ const r=LRES[i];if(!r)return;btn.disabled=true;
+ try{
+  if(logMode.mode=='find'){
+   const x=logMode.entry;
+   const e=await buildEntry({tmdb:[r.media_type,r.id],watched:x.watched,watchYear:x._y,source:x.source,dateApprox:x.dateApprox});
+   e.imdb=x.imdb||e.imdb;e.id=x.id;delete e.flag;
+   change([{year:x._y,t:'put',e}]);if(x.imdb)setOverride(x.imdb,{tmdb:[r.media_type,r.id]});
+   $('logbox').classList.remove('on');toast('Matched: '+e.title);if(openId)openDetail(x.id);return;
+  }
+  const d=today(),y=d.slice(0,4);
+  const e=await buildEntry({tmdb:[r.media_type,r.id],watched:d,watchYear:y,source:'app'});delete e.flag;
+  const dup=(S.years[y]?.entries||[]).find(z=>z.id==e.id||(z.tmdb==e.tmdb&&z.kind==e.kind));
+  if(dup&&!await ask('Already logged this year',`“${e.title}” is already logged on ${niceDate(dup.watched)}. Log it again anyway?`,'Log again')){btn.disabled=false;return}
+  if(dup)e.id+='_'+Date.now().toString(36);
+  change([{year:y,t:'put',e}]);
+  $('logbox').classList.remove('on');st.year=y;st.months.clear();render();
+  toast('Logged: '+e.title,()=>{change([{year:y,t:'del',id:e.id}]);toast('Undone')});
+ }catch(err){btn.disabled=false;toast("Couldn't log that: "+err.message)}
+}
+
+/* ---------- Import ---------- */
+let XLSX_P;
+function loadXlsx(){return XLSX_P||(XLSX_P=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>res(window.XLSX);s.onerror=()=>{XLSX_P=null;rej(new Error('Could not load the spreadsheet reader'))};document.head.appendChild(s)}))}
+function normDate(v){if(!v)return null;if(v instanceof Date)return `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,'0')}-${String(v.getDate()).padStart(2,'0')}`;const s=String(v).trim();let m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[0];m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);if(m){const y=m[3].length==2?'20'+m[3]:m[3];return `${y}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`}return null}
+const imdbKindOf=t=>{t=(t||'').toLowerCase();return /tv series|tv mini|mini series|tv episode/.test(t)?'tv':t?'movie':null};
+let IMP=null;
+function openImport(){['imp2','imp3'].forEach(i=>$(i).hidden=true);$('imp3').innerHTML='';IMP=null;$('imp1').hidden=false;$('iErr').textContent='';$('iFiles').value='';$('iYear').value='';$('iApprox').checked=false;$('iRefresh').checked=false;$('setbox').classList.remove('on');$('importbox').classList.add('on')}
+$('iFiles').onchange=()=>{const m=[...$('iFiles').files].map(f=>f.name.match(/(19|20)\d{2}/)).find(Boolean);if(m&&!$('iYear').value)$('iYear').value=m[0]};
+$('iGo').onclick=async()=>{
+ $('iErr').textContent='';
+ const files=[...$('iFiles').files],year=$('iYear').value.trim();
+ if(!files.length){$('iErr').textContent='Pick at least one file.';return}
+ if(!/^(19|20)\d{2}$/.test(year)){$('iErr').textContent='Enter the watch year, e.g. 2025.';return}
+ $('imp1').hidden=true;$('imp2').hidden=false;$('iProgTxt').textContent='Reading files…';$('iProg').style.width='0';
+ try{
+  const X=await loadXlsx();const rows=[];
+  for(const f of files){const wb=X.read(await f.arrayBuffer(),{type:'array',cellDates:true});const ws=wb.Sheets[wb.SheetNames[0]];
+   X.utils.sheet_to_json(ws,{defval:null}).forEach(r=>{const imdb=(r.Const||r.const||'').toString().trim();if(/^tt\d+$/.test(imdb))rows.push({imdb,date:normDate(r.Created||r.created||r['Date Rated']),title:r.Title||'',type:r['Title Type']||''})})}
+  // Same title on different dates = separate viewings (kept). Same title + same date = duplicate row (dropped).
+  const key=(i,d)=>i+'|'+d;
+  const O=ovr(),skipRule=rows.filter(r=>(O[key(r.imdb,r.date).replace('|','@')]||{}).skip).length;
+  const seen=new Set(),uniq=rows.filter(r=>!(O[r.imdb+'@'+r.date]||{}).skip&&!seen.has(key(r.imdb,r.date))&&seen.add(key(r.imdb,r.date)));
+  const yearEntries=S.years[year]?.entries||[];
+  const existing=new Set(yearEntries.map(e=>key(e.imdb,e.watched)));
+  const todo=$('iRefresh').checked?uniq:uniq.filter(r=>!existing.has(key(r.imdb,r.date)));
+  const skipped=uniq.length-todo.length;
+  let outside=0;
+  $('iProgTxt').textContent=`Fetching details from TMDB… 0/${todo.length}`;
+  const built=await pool(todo,6,async r=>{
+   let w=r.date;let approx=$('iApprox').checked;
+   if(!w||w.slice(0,4)!=year){outside++;w=w&&w.slice(0,4)<year?`${year}-01-01`:`${year}-12-31`;approx=true}
+   const e=await buildEntry({imdb:r.imdb,watched:w,watchYear:year,source:'imdb-import',dateApprox:approx,imdbKind:imdbKindOf(r.type),fallbackTitle:r.title});
+   const old=yearEntries.find(z=>z.imdb==r.imdb&&z.watched==r.date);
+   if(old){e.watched=old.watched;e.dateApprox=old.dateApprox;e.id=old.id;if(!old.flag)delete e.flag}
+   return e;
+  },n=>{$('iProgTxt').textContent=`Fetching details from TMDB… ${n}/${todo.length}`;$('iProg').style.width=(n/Math.max(1,todo.length)*100)+'%'});
+  const failed=built.filter(b=>b.error).length;
+  const ok=built.filter(b=>!b.error),used=new Set(yearEntries.map(e=>e.id));
+  ok.forEach(e=>{if(used.has(e.id)&&!yearEntries.some(z=>z.id==e.id&&z.watched==e.watched))e.id+='_'+e.watched;used.add(e.id)});
+  const repeats=ok.length-new Set(ok.map(e=>e.imdb||e.id)).size;
+  IMP={year,entries:ok,skipped,failed,outside,repeats,skipRule};
+  showPreview();
+ }catch(e){$('imp2').hidden=true;$('imp1').hidden=false;$('iErr').textContent=e.message}
+};
+function showPreview(){
+ const {year,entries,skipped,failed,outside,repeats,skipRule}=IMP;const f=entries.filter(e=>e.kind=='movie').length,fl=entries.filter(e=>e.flag);
+ $('imp2').hidden=true;$('imp3').hidden=false;
+ $('imp3').innerHTML=`<h3 style="margin:0 0 6px;font-size:22px">${year}: ${entries.length} title${entries.length==1?'':'s'} ready</h3>
+ <p class="kvs"><b>${f}</b> films · <b>${entries.length-f}</b> TV${skipped?` · ${skipped} already in ${year}, skipped`:''}${failed?` · <span style="color:var(--red)">${failed} couldn't be fetched (try again later)</span>`:''}${outside?` · ${outside} with dates outside ${year} (set to the start or end of the year and marked approximate)`:''}${repeats?` · ${repeats} title${repeats>1?'s':''} watched twice this year (kept as separate viewings)`:''}${skipRule?` · ${skipRule} row${skipRule>1?'s':''} left out by your corrections`:''}</p>
+ ${fl.length?`<div class="sec"><h3>${fl.length} need${fl.length>1?'':'s'} your decision</h3>${fl.map(e=>`<div class="flag"><p><b>${esc(e.title)}</b> — ${flagText(e)}</p><button class="ib" data-imp="keep" data-e="${esc(e.id)}">Keep</button><button class="ib" data-imp="move" data-e="${esc(e.id)}">Move to ${e.kind=='tv'?'Films':'TV'}</button><button class="ib" data-imp="skip" data-e="${esc(e.id)}">Don't import</button></div>`).join('')}<p class="hint">Anything you leave here is imported with a flag, so you can fix it later with Find match.</p></div>`:'<p class="kvs">Nothing needs your decision.</p>'}
+ <div class="sec" style="display:flex;gap:8px;flex-wrap:wrap"><button class="ib primary" id="iCommit" ${entries.length?'':'disabled'}>Save ${entries.length} to Screen Log</button><button class="ib" data-close="importbox">Cancel</button></div>`;
+}
+function impAct(kind,id){const e=IMP.entries.find(z=>z.id==id);if(!e)return;if(kind=='keep')delete e.flag;if(kind=='move'){e.kind=e.kind=='tv'?'movie':'tv';delete e.flag}if(kind=='skip')IMP.entries=IMP.entries.filter(z=>z!==e);showPreview()}
+function commitImport(){
+ const {year,entries}=IMP;change(entries.map(e=>({year,t:'put',e})));
+ if(!S.ovrSha&&!Object.keys(S.ovr).length){S.ovrDirty=true}
+ $('importbox').classList.remove('on');st.year=year;st.months.clear();render();saveAll();
+ toast(`Imported ${entries.length} titles into ${year}`);IMP=null;
+}
+
+/* ---------- Settings ---------- */
+function openSettings(){$('setInfo').textContent=`Connected to ${cfg.owner}/${cfg.repo} · ${DATA.length} titles across ${Object.keys(S.years).length} year${Object.keys(S.years).length==1?'':'s'}`;$('uOwner').value=cfg.owner;$('uRepo').value=cfg.repo;['uToken','uTmdb','uPass'].forEach(i=>$(i).value='');$('uErr').textContent='';closeF();$('setbox').classList.add('on')}
+async function checkConn(c){
+ const r=await fetch(`${GH}/repos/${encodeURIComponent(c.owner)}/${encodeURIComponent(c.repo)}`,{headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github+json'}});
+ if(r.status==401)throw new Error('GitHub rejected the token. Check you copied it in full.');
+ if(r.status==404)throw new Error(`Can't see ${c.owner}/${c.repo}. Check the names, and that the token has access to that repo.`);
+ if(!r.ok)throw new Error('GitHub error '+r.status);
+ const j=await r.json();if(!j.private)throw new Error(`${c.owner}/${c.repo} is public. Your viewing data must go in a private repo.`);
+ if(j.permissions&&!j.permissions.push)throw new Error('The token can read but not write. Set Contents to "Read and write".');
+ try{await tm('/configuration',c.tmdb)}catch(e){throw new Error('TMDB rejected the API key.')}
+}
+
+/* ---------- Gate ---------- */
+function show(which){['setup','lock','app'].forEach(i=>$(i).hidden=i!=which)}
+async function boot(){
+ if(!cfg){show('setup');$('sPass').focus();return}
+ if(!(ss.get(K_UNLOCK)=='1'||cfg.remember)){show('lock');$('lPass').focus();return}
+ startApp();
+}
+let started=false;
+function startApp(){
+ show('app');if(started)return;started=true;
+ setView(pref.view);loadCache();rebuild();syncDown();
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible')syncDown();else if(hasPending())saveAll()});
+}
+$('setupForm').onsubmit=async e=>{
+ e.preventDefault();$('setupErr').textContent='';
+ if($('sPass').value!=$('sPass2').value){$('setupErr').textContent="Passcodes don't match.";return}
+ const c={owner:$('sOwner').value.trim(),repo:$('sRepo').value.trim(),token:$('sToken').value.trim(),tmdb:$('sTmdb').value.trim()};
+ $('setupBtn').disabled=true;$('setupBtn').textContent='Checking…';
+ try{await checkConn(c);const salt=crypto.getRandomValues(new Uint32Array(2)).join('-');c.salt=salt;c.pass=await sha256(salt+$('sPass').value);c.remember=false;cfg=c;ls.set(K_CFG,cfg);ss.set(K_UNLOCK,'1');$('setupForm').reset();startApp()}
+ catch(err){$('setupErr').textContent=err.message}
+ finally{$('setupBtn').disabled=false;$('setupBtn').textContent='Check and save'}
+};
+$('lockForm').onsubmit=async e=>{
+ e.preventDefault();
+ if(await sha256(cfg.salt+$('lPass').value)!=cfg.pass){$('lockErr').textContent='Incorrect passcode.';$('lPass').value='';return}
+ ss.set(K_UNLOCK,'1');if($('lRemember').checked){cfg.remember=true;ls.set(K_CFG,cfg)}$('lPass').value='';$('lockErr').textContent='';startApp();
+};
+$('setForm').onsubmit=async e=>{
+ e.preventDefault();$('uErr').textContent='';
+ const c={...cfg,owner:$('uOwner').value.trim(),repo:$('uRepo').value.trim(),token:$('uToken').value.trim()||cfg.token,tmdb:$('uTmdb').value.trim()||cfg.tmdb};
+ try{await checkConn(c);if($('uPass').value){c.salt=crypto.getRandomValues(new Uint32Array(2)).join('-');c.pass=await sha256(c.salt+$('uPass').value)}
+  const repoChanged=c.owner!=cfg.owner||c.repo!=cfg.repo;cfg=c;ls.set(K_CFG,cfg);
+  if(repoChanged){ls.del(K_CACHE);Object.assign(S,{index:{version:1,years:[]},indexSha:null,indexDirty:false,years:{},ovr:{},ovrSha:null,ovrDirty:false,pending:{}});rebuild()}
+  $('setbox').classList.remove('on');toast('Settings saved');syncDown()}
+ catch(err){$('uErr').textContent=err.message}
+};
+$('lockNow').onclick=()=>{try{sessionStorage.removeItem(K_UNLOCK)}catch(e){}cfg.remember=false;ls.set(K_CFG,cfg);$('setbox').classList.remove('on');show('lock')};
+$('forget').onclick=async()=>{if(hasPending()&&!await ask('Unsaved changes','Some changes have not reached GitHub yet and will be lost. Forget this device anyway?','Forget'))return;if(!hasPending()&&!await ask('Forget this device?','This clears your passcode, token, TMDB key and cached copy from this browser. Your data on GitHub is untouched.','Forget'))return;[K_CFG,K_CACHE].forEach(ls.del);try{sessionStorage.clear()}catch(e){}location.reload()};
+$('goImport').onclick=openImport;$('goSync').onclick=()=>{$('setbox').classList.remove('on');syncDown()};
+
+/* ---------- Wiring ---------- */
+function setView(v){pref.view=v;ls.set(K_PREF,pref);$('vTile').setAttribute('aria-pressed',v=='tile');$('vList').setAttribute('aria-pressed',v=='list');render()}
+$('vTile').onclick=()=>setView('tile');$('vList').onclick=()=>setView('list');
+const toggleTheme=()=>{const r=document.documentElement;const dark=r.dataset.theme=='dark'||(!r.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches);r.dataset.theme=dark?'light':'dark';pref.theme=r.dataset.theme;ls.set(K_PREF,pref)};
+$('theme').onclick=toggleTheme;$('theme2').onclick=toggleTheme;
+$('openS').onclick=openSettings;$('openS2').onclick=openSettings;
+$('openLog').onclick=()=>openLog();
+const openF=()=>{$('filters').classList.add('open');$('scrim').classList.add('on')};
+const closeF=()=>{$('filters').classList.remove('open');$('scrim').classList.remove('on')};
+$('openF').onclick=openF;$('closeF').onclick=closeF;$('scrim').onclick=closeF;$('dscrim').onclick=closeDetail;
+$('fGenre').onchange=e=>{st.genre=e.target.value;limit=150;render()};
+$('fCountry').onchange=e=>{st.country=e.target.value;limit=150;render()};
+$('fCast').oninput=e=>{st.cast=e.target.value.trim();limit=150;render()};
+$('fDir').oninput=e=>{st.dir=e.target.value.trim();limit=150;render()};
+let qt;$('q').oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{st.q=e.target.value.trim();limit=150;render()},150)};
+$('clearF').onclick=()=>{Object.assign(st,{months:new Set(),type:'all',genre:'',country:'',cast:'',dir:'',q:''});['fGenre','fCountry','fCast','fDir','q'].forEach(i=>$(i).value='');limit=150;render()};
+function wholeLog(){st.months.clear();st.year='';closeDetail();limit=150}
+document.addEventListener('click',async e=>{
+ const t=e.target.closest('button,a,summary');if(!t)return;const d=t.dataset;
+ if(d.close){$(d.close).classList.remove('on');return}
+ if(d.id){openDetail(d.id);return}
+ if(d.y){st.year=d.y=='*'?'':d.y;limit=150;render();return}
+ if(d.t){st.type=d.t;limit=150;render();return}
+ if(d.m!=null){const m=+d.m;st.months.has(m)?st.months.delete(m):st.months.add(m);limit=150;render();return}
+ if(d.x){const k=d.x;if(/^m\d+$/.test(k))st.months.delete(+k.slice(1));else if(k=='type')st.type='all';else{st[k]='';$({genre:'fGenre',country:'fCountry',cast:'fCast',dir:'fDir',q:'q'}[k]).value=''}render();return}
+ if(d.fp!=null){wholeLog();st.cast=d.fp;$('fCast').value=d.fp;render();toast('Everything with '+d.fp);return}
+ if(d.fd!=null){wholeLog();st.dir=d.fd;$('fDir').value=d.fd;render();toast('Everything by '+d.fd);return}
+ if(d.fg!=null){wholeLog();st.genre=d.fg;$('fGenre').value=d.fg;render();return}
+ if(d.fc!=null){wholeLog();st.country=d.fc;$('fCountry').value=d.fc;render();return}
+ if(d.act){act(d.act,d.e);return}
+ if(d.add!=null){pick(+d.add,t);return}
+ if(d.imp){impAct(d.imp,d.e);return}
+ if(t.id=='iCommit'){commitImport();return}
+ if(t.id=='emptyImport'){openImport();return}
+ if(t.id=='dclose'){closeDetail();return}
+ if(t.id=='dEdit'){$('dEditBox').hidden=!$('dEditBox').hidden;return}
+ if(t.id=='dSave'){const x=find(openId),v=$('dDate').value;if(!x||!/^\d{4}-\d{2}-\d{2}$/.test(v))return;const nid=moveEntryDate(x,v,$('dApprox').checked);openDetail(nid);toast('Date saved');return}
+});
+document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m&&m.id!='confirmbox')m.classList.remove('on')}));
+document.addEventListener('keydown',e=>{if(e.key!='Escape')return;if($('confirmbox').classList.contains('on'))return $('cNo').click();const m=[...document.querySelectorAll('.modal.on')].pop();if(m)return m.classList.remove('on');if(openId)return closeDetail();closeF()});
+window.addEventListener('pagehide',()=>{if(hasPending())saveAll()});
+boot();
+}
+</script>
+</body>
+</html>
