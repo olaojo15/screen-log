@@ -487,7 +487,7 @@ function matches(x,skip){
  if(skip!='month'&&st.months.size&&!st.months.has(+x.watched.slice(5,7)-1))return false;
  if(st.type!='all'&&x.kind!=st.type)return false;
  if(st.genre&&!x.genres.includes(st.genre))return false;
- if(st.country&&!x.countries.includes(st.country))return false;
+ if(st.country&&x.countries[0]!=st.country)return false; // main (first-listed) country only
  const has=(a,v)=>a.some(n=>n.toLowerCase().includes(v.toLowerCase()));
  if(st.cast&&!has(x.cast,st.cast))return false;
  if(st.dir&&!has(x.people,st.dir))return false;
@@ -506,7 +506,8 @@ function buildFilters(years){
  $('fMonth').innerHTML=MON.map((m,i)=>`<button class="chip" data-m="${i}">${m}</button>`).join('');
  const cnt=k=>{const m={};DATA.forEach(x=>(x[k]||[]).forEach(v=>m[v]=(m[v]||0)+1));return Object.keys(m).sort((a,b)=>m[b]-m[a]||a.localeCompare(b))};
  options($('fGenre'),cnt('genres').sort(),'All genres');
- options($('fCountry'),cnt('countries'),'All countries',cname);
+ const mc={};DATA.forEach(x=>{const c=x.countries[0];if(c)mc[c]=(mc[c]||0)+1});
+ options($('fCountry'),Object.keys(mc).sort((a,b)=>mc[b]-mc[a]||cname(a).localeCompare(cname(b))),'All countries',cname);
  $('castList').innerHTML=cnt('cast').slice(0,800).map(v=>`<option value="${esc(v)}">`).join('');
  $('dirList').innerHTML=cnt('people').slice(0,800).map(v=>`<option value="${esc(v)}">`).join('');
 }
@@ -561,7 +562,7 @@ function openDetail(id){
  $('drawer').innerHTML=`<button class="ib close" id="dclose" aria-label="Close">✕</button>
  <div class="dtop"><div class="post">${poster(x,'w342')}</div><div><span class="pill ${x.kind=='tv'?'tv':''}">${kindTag(x)}</span><h2 style="margin-top:8px">${esc(x.title)}</h2>${alt?`<div class="ot">${esc(alt)}</div>`:'<div style="height:10px"></div>'}<div class="meta"><span>${esc(x.year)}</span><span>${esc(det)}</span></div><p class="meta" style="margin-top:12px"><span>#${x._n} of ${x._y} · watched ${niceDate(x.watched)}${x.dateApprox?' (approx.)':''}</span></p></div></div>
  <div class="dbody">${x.synopsis?`<p class="syn">${esc(x.synopsis)}</p>`:'<p class="syn kvs">No synopsis on TMDB.</p>'}
- <dl class="kv">${x.people.length?`<dt>${esc(x.peopleLabel)}</dt><dd>${link(x.people,'fd')}</dd>`:''}${x.cast.length?`<dt>Cast</dt><dd>${link(x.cast,'fp')}</dd>`:''}${x.genres.length?`<dt>Genres</dt><dd>${link(x.genres,'fg')}</dd>`:''}${x.countries.length?`<dt>Country</dt><dd>${x.countries.map(c=>`<button class="lnk" data-fc="${esc(c)}">${esc(cname(c))}</button>`).join(', ')}</dd>`:''}</dl>
+ <dl class="kv">${x.people.length?`<dt>${esc(x.peopleLabel)}</dt><dd>${link(x.people,'fd')}</dd>`:''}${x.cast.length?`<dt>Cast</dt><dd>${link(x.cast,'fp')}</dd>`:''}${x.genres.length?`<dt>Genres</dt><dd>${link(x.genres,'fg')}</dd>`:''}${x.countries.length?`<dt>Country</dt><dd><button class="lnk" data-fc="${esc(x.countries[0])}">${esc(cname(x.countries[0]))}</button>${x.countries.length>1?` <span class="kvs">(co-production with ${esc(x.countries.slice(1).map(cname).join(', '))})</span>`:''}</dd>`:''}</dl>
  <div class="dact"><button class="ib" id="dEdit">Edit date</button><button class="ib" data-act="move" data-e="${esc(x.id)}">Move to ${x.kind=='tv'?'Films':'TV'}</button><button class="ib" data-act="remove" data-e="${esc(x.id)}">Remove</button>${x.imdb?`<a class="ib" href="https://www.imdb.com/title/${esc(x.imdb)}/" target="_blank" rel="noopener">IMDb ↗</a>`:''}${x.tmdb?`<a class="ib" href="https://www.themoviedb.org/${x.kind}/${x.tmdb}" target="_blank" rel="noopener">TMDB ↗</a>`:''}</div>
  <div class="editdate" id="dEditBox" hidden><input type="date" id="dDate" value="${x.watched}" max="${today()}"><label style="font-size:14px;display:flex;gap:6px;align-items:center"><input type="checkbox" id="dApprox" ${x.dateApprox?'checked':''}> approximate</label><button class="ib primary" id="dSave">Save date</button></div></div>`;
  $('drawer').classList.add('open');$('dscrim').classList.add('on');$('dclose').focus();
