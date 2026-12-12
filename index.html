@@ -321,11 +321,16 @@ const GENRE_SPLIT={'Action & Adventure':['Action','Adventure'],'Sci-Fi & Fantasy
 const DEFAULT_OVR={
  // Keys are an IMDb ID, or IMDb ID@date for a single viewing (e.g. a later season).
  // {skip:true} leaves one IMDb row out of imports; {season:n} marks a viewing as a specific season.
- 'tt26450613@2026-06-28':{skip:true},
+ 'tt26450613@2026-08-16':{season:2}, // A Shop for Killers: June = series, August = Season 2 (Ola, 12 Dec 2026; replaces the earlier skip rule)
  tt26493903:{patch:{countries:['US']}}, // The Legend of the 81-Point Game: no country on TMDB
+ tt3813132:{patch:{countries:['US']}}, // The '84 Draft (30 for 30): no country on TMDB
+ tt15168124:{tmdb:['movie',888491]}, // Music Box: Juice WRLD: Into the Abyss: IMDb ID maps to a TMDB placeholder
+ 'tt7821582@2021-11-19':{season:2}, // Truth Be Told: second 2021 viewing is Season 2 (Ola, 12 Dec 2026)
  tt38095741:{tmdb:['tv',299157],patch:{altTitles:['A History of Losers'],originalTitle:'찌질의 역사',countries:['KR'],language:'ko'}},
  tt15402976:{manual:{kind:'tv',title:'Untold',originalTitle:'Untold',altTitles:[],year:'2021',poster:'/4tWM1aIzhCvr1MoXpTroU8TFLrJ.jpg',synopsis:'Netflix anthology of feature-length sports documentaries, each telling the inside story of a scandal, upset or fall from grace.',genres:['Documentary'],countries:['US'],language:'en',runtime:null,seasons:null,episodes:null,network:'Netflix',cast:[],people:['Chapman Way','Maclain Way'],peopleLabel:'Creators'}}
 };
+// Corrections Ola has withdrawn: removed from overrides.json on every device's next sync.
+const RETIRED_OVR=['tt26450613@2026-06-28'];
 const K_CFG='sl-config',K_CACHE='sl-cache-v1',K_PREF='sl-pref',K_UNLOCK='sl-unlocked';
 
 const $=id=>document.getElementById(id);
@@ -376,7 +381,7 @@ const S={index:{version:1,years:[]},indexSha:null,indexDirty:false,years:{},ovr:
 function loadCache(){const c=ls.get(K_CACHE);if(!c)return;Object.assign(S,{index:c.index||S.index,indexSha:c.indexSha||null,indexDirty:!!c.indexDirty,years:c.years||{},ovr:c.ovr||{},ovrSha:c.ovrSha||null,ovrDirty:!!c.ovrDirty,pending:c.pending||{}})}
 function saveCache(){ls.set(K_CACHE,{index:S.index,indexSha:S.indexSha,indexDirty:S.indexDirty,years:S.years,ovr:S.ovr,ovrSha:S.ovrSha,ovrDirty:S.ovrDirty,pending:S.pending})}
 function applyOp(list,op){const i=list.findIndex(e=>e.id==(op.t=='put'?op.e.id:op.id));if(op.t=='put'){if(i>=0)list[i]=op.e;else list.push(op.e)}else if(i>=0)list.splice(i,1)}
-function ovr(){return Object.assign({},DEFAULT_OVR,S.ovr)}
+function ovr(){const o=Object.assign({},DEFAULT_OVR,S.ovr);RETIRED_OVR.forEach(k=>delete o[k]);return o}
 function change(ops){ // ops: [{year,t:'put',e}|{year,t:'del',id}]
  for(const o of ops){
   const y=o.year;if(!S.years[y])S.years[y]={sha:null,entries:[]};
@@ -416,7 +421,7 @@ async function saveIndex(){
  S.indexDirty=false;
 }
 async function saveOvr(){
- const full=()=>Object.assign({},DEFAULT_OVR,S.ovr);
+ const full=()=>ovr();
  try{S.ovrSha=await ghPut('data/overrides.json',full(),S.ovrSha,'Screen Log: update overrides')}
  catch(e){if(!e.conflict)throw e;const r=await ghGet('data/overrides.json');if(r){S.ovr=Object.assign({},r.data,S.ovr);S.ovrSha=r.sha}else S.ovrSha=null;S.ovrSha=await ghPut('data/overrides.json',full(),S.ovrSha,'Screen Log: update overrides')}
  S.ovrDirty=false;
@@ -429,6 +434,7 @@ async function syncDown(){
   const [idx,ov]=await Promise.all([ghGet('data/index.json'),ghGet('data/overrides.json')]);
   if(idx){S.index={version:1,years:[...new Set([...idx.data.years,...(S.indexDirty?S.index.years:[])])].sort()};S.indexSha=idx.sha}
   if(ov){S.ovr=Object.assign({},ov.data,S.ovrDirty?S.ovr:{});S.ovrSha=ov.sha}
+  if(RETIRED_OVR.some(k=>k in S.ovr)){RETIRED_OVR.forEach(k=>delete S.ovr[k]);S.ovrDirty=true;setTimeout(scheduleSave,0)}
   await Promise.all(S.index.years.map(async y=>{const f=await ghGet(`data/${y}.json`);if(f){const list=f.data.entries||[];(S.pending[y]||[]).forEach(o=>applyOp(list,o));S.years[y]={sha:f.sha,entries:list}}}));
   saveCache();setDot(hasPending()?'saving':'ok');hideBanner();rebuild();
  }catch(e){setDot('err',e.message)}
