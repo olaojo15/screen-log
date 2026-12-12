@@ -99,6 +99,7 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 9
   <div class="seg" role="group" aria-label="View">
    <button id="vTile" aria-pressed="true" title="Tile view">▦<span class="onlywide">&nbsp;Tiles</span></button>
    <button id="vList" aria-pressed="false" title="List view">☰<span class="onlywide">&nbsp;List</span></button>
+   <button id="vNotes" aria-pressed="false" title="Notes view">✎<span class="onlywide">&nbsp;Notes</span></button>
   </div>
   <button class="ib onlynarrow" id="openF">Filters <b id="fCount"></b></button>
   <button class="ib nophone" id="theme" aria-label="Switch light or dark">◐</button>
@@ -131,6 +132,7 @@ aside{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 90px);ov
  <div class="fg"><span class="fl">Month</span><div class="chips" id="fMonth"></div></div>
  <div class="fg"><span class="fl">Type</span><div class="chips" id="fType"></div></div>
  <div class="fg"><span class="fl">Where</span><div class="chips" id="fWhere"><button class="chip" data-cin="0">Anywhere</button><button class="chip" data-cin="1">Cinema</button></div></div>
+ <div class="fg"><span class="fl">Notes</span><div class="chips" id="fNotes"><button class="chip" data-nt="0">All titles</button><button class="chip" data-nt="1">With a note</button></div></div>
  <div class="fg"><label for="fGenre">Genre</label><select id="fGenre"></select></div>
  <div class="fg"><label for="fCountry">Country</label><select id="fCountry"></select></div>
  <div class="fg"><label for="fCast">Cast</label><input id="fCast" list="castList" placeholder="Type a name" autocomplete="off"><datalist id="castList"></datalist></div>
@@ -189,11 +191,38 @@ aside{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 90px);ov
 .num{position:absolute;top:6px;left:6px;background:rgba(10,10,12,.82);color:#fff;font:800 13px Archivo;padding:3px 7px;border-radius:6px}
 .kind{position:absolute;bottom:6px;left:6px;font-size:10px;font-weight:700;color:#fff;padding:2px 6px;border-radius:4px;background:var(--red);text-transform:uppercase;letter-spacing:.04em}
 .kind.tv{background:var(--teal)}
-.cin{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;background:rgba(10,10,12,.82);display:flex;align-items:center;justify-content:center}
+.marks{position:absolute;top:6px;right:6px;display:flex;gap:4px}
+.cin{width:26px;height:26px;border-radius:50%;background:rgba(10,10,12,.82);display:flex;align-items:center;justify-content:center}
 .cin svg,.icn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
 .cin{color:#fff}.icn{display:inline-flex;vertical-align:-2px;color:var(--mute);margin-left:6px}
 .ib[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .innum{height:34px;font-size:13px;align-self:center}
+.snip{margin-top:3px!important;color:var(--ink)!important;opacity:.75;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+/* notes: journal + writer share one look */
+.jtools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 6px;max-width:720px;margin-inline:auto}
+.jtools .grow{flex:1;color:var(--mute);font-size:14px}
+.jn{max-width:720px;margin:0 auto 34px;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;position:relative}
+.strip{height:112px;background-size:cover;background-position:center 28%;opacity:.42;-webkit-mask-image:linear-gradient(#000,transparent);mask-image:linear-gradient(#000,transparent)}
+.jbody{padding:0 28px 22px;margin-top:-58px;position:relative}
+.jn h2,.wcol h1{font-size:clamp(24px,3.2vw,32px);line-height:1.1;margin:0 0 6px}
+.jmeta{font-size:13px;color:var(--mute);margin:0 0 18px}
+.prose{font-size:16px;line-height:1.75;max-width:64ch}
+.prose p{margin:0 0 1em}.prose blockquote{margin:0 0 1em;padding-left:16px;border-left:2px solid var(--red);font-style:italic;color:var(--mute)}
+.jact{display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px;margin-top:6px}
+.jact .ib{height:36px;font-size:13px}
+.sel{position:absolute;top:12px;left:12px;z-index:2;background:var(--card);border-radius:10px;padding:6px 10px;display:flex;gap:6px;align-items:center;font-size:13px;box-shadow:var(--shadow)}
+.sel input{width:20px;height:20px}
+.jn.picked{outline:2px solid var(--red)}
+.month.jm{max-width:720px;margin-inline:auto}
+@media(max-width:600px){.jbody{padding:0 18px 18px}.strip{height:90px}.jbody{margin-top:-44px}}
+.writer{position:fixed;inset:0;z-index:80;background:var(--bg);overflow:auto;padding-bottom:env(safe-area-inset-bottom)}
+.wbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.wbar .grow{flex:1}.wbar .kvs{margin:0}
+.wstrip{height:150px;background-size:cover;background-position:center 28%;opacity:.38;-webkit-mask-image:linear-gradient(#000,transparent);mask-image:linear-gradient(#000,transparent)}
+.wcol{max-width:720px;margin:-70px auto 0;padding:0 24px 60px;position:relative}
+.wcol textarea{width:100%;min-height:55vh;border:0;background:transparent;color:var(--ink);font:16px/1.75 Inter,system-ui,sans-serif;resize:none;outline:none;padding:0;display:block}
+.wcol textarea::placeholder{color:var(--mute)}
+
 .nb{width:min(820px,100%)}
 .big{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:18px 14px;margin:6px 0 22px}
 .big div{border-top:2px solid var(--ink);padding-top:8px}
@@ -334,6 +363,14 @@ aside{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 90px);ov
   <h2 id="cTitle" style="margin:0 0 8px;font-size:20px"></h2>
   <p id="cText" class="kvs"></p>
   <div style="display:flex;gap:8px;justify-content:flex-end"><button class="ib" id="cNo">Cancel</button><button class="ib primary" id="cYes">OK</button></div>
+ </div>
+</div>
+<div class="writer" id="writer" hidden role="dialog" aria-modal="true" aria-labelledby="wTitle">
+ <div class="wbar"><button class="ib primary" id="wDone">Done</button><span class="grow"></span><span class="kvs" id="wStat"></span><span class="kvs" id="wCount">0 words</span></div>
+ <div class="wstrip" id="wStrip"></div>
+ <div class="wcol"><h1 id="wTitle"></h1><p class="jmeta" id="wMeta"></p>
+  <textarea id="wText" placeholder="Write about it…" aria-label="Note"></textarea>
+  <p class="hint">Blank line for a new paragraph · *italics* · **bold** · start a line with &gt; for a quote</p>
  </div>
 </div>
 <div class="toast" id="toast" role="status"><span id="toastTxt"></span><button id="toastBtn" hidden>Undo</button></div>
@@ -516,7 +553,8 @@ async function pool(items,n,fn,onEach){let i=0,done=0;const out=new Array(items.
 
 /* ---------- View state ---------- */
 let DATA=[];
-const st={year:null,months:new Set(),type:'all',cin:false,genre:'',country:'',cast:'',dir:'',q:''};
+const st={year:null,months:new Set(),type:'all',cin:false,nt:false,genre:'',country:'',cast:'',dir:'',q:''};
+const ICON_PEN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>';
 const ICON_CIN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v3.2a1.8 1.8 0 0 0 0 3.6V17H3v-3.2a1.8 1.8 0 0 0 0-3.6z"/><path d="M15 7.5v9" stroke-dasharray="1.6 1.8"/></svg>';
 let limit=150;
 function rebuild(){
@@ -531,12 +569,13 @@ function matches(x,skip){
  if(skip!='month'&&st.months.size&&!st.months.has(+x.watched.slice(5,7)-1))return false;
  if(st.type!='all'&&x.kind!=st.type)return false;
  if(st.cin&&!x.cinema)return false;
+ if((st.nt||pref.view=='notes')&&!(x.note&&x.note.text))return false;
  if(st.genre&&!x.genres.includes(st.genre))return false;
  if(st.country&&x.countries[0]!=st.country)return false; // main (first-listed) country only
  const has=(a,v)=>a.some(n=>n.toLowerCase().includes(v.toLowerCase()));
  if(st.cast&&!has(x.cast,st.cast))return false;
  if(st.dir&&!has(x.people,st.dir))return false;
- if(st.q&&!has([x.title,x.originalTitle,...(x.altTitles||[]),...x.cast,...x.people,x.cinema?'cinema':''].filter(Boolean),st.q))return false;
+ if(st.q&&!has([x.title,x.originalTitle,...(x.altTitles||[]),...x.cast,...x.people,x.cinema?'cinema':'',x.note&&x.note.text].filter(Boolean),st.q))return false;
  return true;
 }
 function poster(x,size){
@@ -559,6 +598,7 @@ function buildFilters(years){
 function render(){
  [...$('fYear').children].forEach(b=>b.setAttribute('aria-pressed',(st.year||'*')==b.dataset.y));
  [...$('fType').children].forEach(b=>b.setAttribute('aria-pressed',st.type==b.dataset.t));
+ [...$('fNotes').children].forEach(b=>b.setAttribute('aria-pressed',String(st.nt)==String(b.dataset.nt=='1')));
  [...$('fWhere').children].forEach(b=>b.setAttribute('aria-pressed',String(st.cin)==String(b.dataset.cin=='1')));
  [...$('fMonth').children].forEach(b=>b.setAttribute('aria-pressed',st.months.has(+b.dataset.m)));
  if(!DATA.length){
@@ -581,10 +621,12 @@ function render(){
  if(fl.length){const open=$('flags').open;$('flags').innerHTML=`<summary>${fl.length} title${fl.length>1?'s':''} need${fl.length>1?'':'s'} your decision</summary>${fl.map(x=>`<div class="flag"><p><b>${esc(x.title)}</b> (${x._y}) — ${flagText(x)}</p><button class="ib" data-act="keep" data-e="${esc(x.id)}">Keep</button><button class="ib" data-act="move" data-e="${esc(x.id)}">Move to ${x.kind=='tv'?'Films':'TV'}</button><button class="ib" data-act="find" data-e="${esc(x.id)}">Find match</button><button class="ib" data-act="remove" data-e="${esc(x.id)}">Remove</button></div>`).join('')}`;$('flags').open=open}
  // active chips
  const act=[];st.months.forEach(m=>act.push(['m'+m,MONL[m]]));
- if(st.type!='all')act.push(['type',st.type=='tv'?'TV':'Films']);if(st.cin)act.push(['cin','Cinema']);if(st.genre)act.push(['genre',st.genre]);if(st.country)act.push(['country',cname(st.country)]);
+ if(st.type!='all')act.push(['type',st.type=='tv'?'TV':'Films']);if(st.cin)act.push(['cin','Cinema']);if(st.nt)act.push(['nt','With a note']);if(st.genre)act.push(['genre',st.genre]);if(st.country)act.push(['country',cname(st.country)]);
  if(st.cast)act.push(['cast','Cast: '+st.cast]);if(st.dir)act.push(['dir','Director/creator: '+st.dir]);if(st.q)act.push(['q','“'+st.q+'”']);
  $('active').innerHTML=act.map(([k,l])=>`<button class="chip" data-x="${k}">${esc(l)} ✕</button>`).join('');
  $('fCount').textContent=act.length?`(${act.length})`:'';
+ $('bars').hidden=pref.view=='notes';
+ if(pref.view=='notes'){renderJournal(items);return}
  if(!items.length){$('out').innerHTML='<div class="status">Nothing matches those filters.</div>';return}
  const shown=items.slice(0,limit);
  const groups=[];shown.forEach(x=>{const k=x.watched.slice(0,7);let g=groups[groups.length-1];if(!g||g.k!=k)groups.push(g={k,a:[]});g.a.push(x)});
@@ -594,8 +636,8 @@ function render(){
 }
 const flagText=x=>x.flag=='nomatch'?'no TMDB match for this IMDb ID, so there is no poster or details. Use Find match, keep it as it is, or remove it.':x.flag=='typemismatch'?`IMDb and TMDB disagree on whether this is a film or TV. It's filed as ${x.kind=='tv'?'TV':'a film'}.`:x.flag=='oneep'?`filed as TV but has only ${x.episodes} episode. Your rule says TV needs 2 or more.`:'needs checking.';
 const kindTag=x=>x.kind=='tv'?'TV':'Film';
-const tile=x=>`<button class="tile" data-id="${esc(x.id)}"><div class="post">${poster(x,'w342')}<span class="num">#${x._n}</span><span class="kind ${x.kind=='tv'?'tv':''}">${kindTag(x)}</span>${x.cinema?`<span class="cin" title="Seen in cinema">${ICON_CIN}</span>`:''}</div><div class="tt">${esc(x.title)}</div><div class="ts">${x.season?`Season ${x.season} · `:''}${esc(x.year)}${x.countries[0]?' · '+esc(cname(x.countries[0])):''}</div></button>`;
-const row=x=>`<button class="row" data-id="${esc(x.id)}"><span class="n">${x._n}</span><div class="post">${poster(x,'w154')}</div><div><h4>${esc(x.title)}${x.cinema?`<span class="icn" title="Seen in cinema">${ICON_CIN}</span>`:''}${x.season?` <span style="font-weight:500;color:var(--mute)">· Season ${x.season}</span>`:''}</h4><p><span class="pill ${x.kind=='tv'?'tv':''}">${kindTag(x)}</span>${esc(x.year)}${x.genres.length?' · '+esc(x.genres.slice(0,3).join(', ')):''}${x.people.length?' · '+esc(x.people[0]):''}</p></div><span class="d">${+x.watched.slice(8)} ${MON[+x.watched.slice(5,7)-1]}${x.dateApprox?' ≈':''}</span></button>`;
+const tile=x=>`<button class="tile" data-id="${esc(x.id)}"><div class="post">${poster(x,'w342')}<span class="num">#${x._n}</span><span class="kind ${x.kind=='tv'?'tv':''}">${kindTag(x)}</span>${x.cinema||hasNote(x)?`<span class="marks">${hasNote(x)?`<span class="cin" title="Has a note">${ICON_PEN}</span>`:''}${x.cinema?`<span class="cin" title="Seen in cinema">${ICON_CIN}</span>`:''}</span>`:''}</div><div class="tt">${esc(x.title)}</div><div class="ts">${x.season?`Season ${x.season} · `:''}${esc(x.year)}${x.countries[0]?' · '+esc(cname(x.countries[0])):''}</div></button>`;
+const row=x=>`<button class="row" data-id="${esc(x.id)}"><span class="n">${x._n}</span><div class="post">${poster(x,'w154')}</div><div><h4>${esc(x.title)}${hasNote(x)?`<span class="icn" title="Has a note">${ICON_PEN}</span>`:''}${x.cinema?`<span class="icn" title="Seen in cinema">${ICON_CIN}</span>`:''}${x.season?` <span style="font-weight:500;color:var(--mute)">· Season ${x.season}</span>`:''}</h4><p><span class="pill ${x.kind=='tv'?'tv':''}">${kindTag(x)}</span>${esc(x.year)}${x.genres.length?' · '+esc(x.genres.slice(0,3).join(', ')):''}${x.people.length?' · '+esc(x.people[0]):''}</p>${hasNote(x)?`<p class="snip">${esc(firstLine(x.note.text))}</p>`:''}</div><span class="d">${+x.watched.slice(8)} ${MON[+x.watched.slice(5,7)-1]}${x.dateApprox?' ≈':''}</span></button>`;
 new IntersectionObserver(es=>{if(es[0].isIntersecting&&render.more){limit+=150;render()}},{rootMargin:'800px'}).observe($('more'));
 
 /* ---------- Detail drawer ---------- */
@@ -609,7 +651,8 @@ function openDetail(id){
  <div class="dtop"><div class="post">${poster(x,'w342')}</div><div><span class="pill ${x.kind=='tv'?'tv':''}">${kindTag(x)}</span><h2 style="margin-top:8px">${esc(x.title)}</h2>${alt?`<div class="ot">${esc(alt)}</div>`:'<div style="height:10px"></div>'}<div class="meta"><span>${esc(x.year)}</span><span>${esc(det)}</span></div><p class="meta" style="margin-top:12px"><span>#${x._n} of ${x._y} · watched ${niceDate(x.watched)}${x.dateApprox?' (approx.)':''}${x.cinema?' · in the cinema':''}</span></p></div></div>
  <div class="dbody">${x.synopsis?`<p class="syn">${esc(x.synopsis)}</p>`:'<p class="syn kvs">No synopsis on TMDB.</p>'}
  <dl class="kv">${x.people.length?`<dt>${esc(x.peopleLabel)}</dt><dd>${link(x.people,'fd')}</dd>`:''}${x.cast.length?`<dt>Cast</dt><dd>${link(x.cast,'fp')}</dd>`:''}${x.genres.length?`<dt>Genres</dt><dd>${link(x.genres,'fg')}</dd>`:''}${x.countries.length?`<dt>Country</dt><dd><button class="lnk" data-fc="${esc(x.countries[0])}">${esc(cname(x.countries[0]))}</button>${x.countries.length>1?` <span class="kvs">(co-production with ${esc(x.countries.slice(1).map(cname).join(', '))})</span>`:''}</dd>`:''}</dl>
- <div class="dact"><button class="ib" data-act="cinema" data-e="${esc(x.id)}" aria-pressed="${!!x.cinema}"><span class="icn" style="margin:0;color:inherit">${ICON_CIN}</span> Seen in cinema</button><button class="ib" id="dEdit">Edit date</button><button class="ib" data-act="move" data-e="${esc(x.id)}">Move to ${x.kind=='tv'?'Films':'TV'}</button><button class="ib" data-act="remove" data-e="${esc(x.id)}">Remove</button>${x.imdb?`<a class="ib" href="https://www.imdb.com/title/${esc(x.imdb)}/" target="_blank" rel="noopener">IMDb ↗</a>`:''}${x.tmdb?`<a class="ib" href="https://www.themoviedb.org/${x.kind}/${x.tmdb}" target="_blank" rel="noopener">TMDB ↗</a>`:''}</div>
+ ${hasNote(x)?`<div class="prose" style="border-left:2px solid var(--line);padding-left:14px;margin:0 0 16px;max-height:9.5em;overflow:hidden">${md(x.note.text)}</div>`:''}
+ <div class="dact"><button class="ib" data-wr="${esc(x.id)}"><span class="icn" style="margin:0;color:inherit">${ICON_PEN}</span> ${hasNote(x)?'Edit note':'Write note'}</button><button class="ib" data-act="cinema" data-e="${esc(x.id)}" aria-pressed="${!!x.cinema}"><span class="icn" style="margin:0;color:inherit">${ICON_CIN}</span> Seen in cinema</button><button class="ib" id="dEdit">Edit date</button><button class="ib" data-act="move" data-e="${esc(x.id)}">Move to ${x.kind=='tv'?'Films':'TV'}</button><button class="ib" data-act="remove" data-e="${esc(x.id)}">Remove</button>${x.imdb?`<a class="ib" href="https://www.imdb.com/title/${esc(x.imdb)}/" target="_blank" rel="noopener">IMDb ↗</a>`:''}${x.tmdb?`<a class="ib" href="https://www.themoviedb.org/${x.kind}/${x.tmdb}" target="_blank" rel="noopener">TMDB ↗</a>`:''}</div>
  <div class="editdate" id="dEditBox" hidden><input type="date" id="dDate" value="${x.watched}" max="${today()}"><label style="font-size:14px;display:flex;gap:6px;align-items:center"><input type="checkbox" id="dApprox" ${x.dateApprox?'checked':''}> approximate</label><button class="ib primary" id="dSave">Save date</button></div></div>`;
  $('drawer').classList.add('open');$('dscrim').classList.add('on');$('dclose').focus();
 }
@@ -738,13 +781,79 @@ function commitImport(){
  toast(`Imported ${entries.length} titles into ${year}`);IMP=null;
 }
 
+/* ---------- Notes ---------- */
+const hasNote=x=>!!(x&&x.note&&x.note.text&&x.note.text.trim());
+const words=t=>(t.trim().match(/\S+/g)||[]).length;
+const firstLine=t=>t.trim().split(/\n/)[0].replace(/^>\s*/,'').replace(/[*_]/g,'');
+function inline(h){return h.replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>').replace(/\*([^*\n]+)\*/g,'<em>$1</em>')}
+function md(t){return t.trim().split(/\n\s*\n/).map(p=>{const L=p.split('\n');if(L.every(l=>/^>\s?/.test(l)))return `<blockquote>${inline(esc(L.map(l=>l.replace(/^>\s?/,'')).join('\n'))).replace(/\n/g,'<br>')}</blockquote>`;return `<p>${inline(esc(p)).replace(/\n/g,'<br>')}</p>`}).join('')}
+const noteMeta=x=>[x.kind=='tv'?'TV':'Film',x.season?`Season ${x.season}`:'',`watched ${niceDate(x.watched)}${x.dateApprox?' (approx.)':''}`,x.cinema?'in the cinema':''].filter(Boolean).join(' · ');
+const J={select:false,picked:new Set()};
+function renderJournal(items){
+ const n=items.length;
+ const bar=`<div class="jtools"><span class="grow">${n} note${n==1?'':'s'}${J.select?` · ${J.picked.size} selected`:''}</span>${J.select?`<button class="ib" id="jAll">Select all</button><button class="ib primary" id="jExport" ${J.picked.size?'':'disabled'}>Export ${J.picked.size} to Word</button><button class="ib" id="jSelect">Cancel</button>`:(n?`<button class="ib" id="jSelect">Select to export</button>`:'')}</div>`;
+ if(!n){$('out').innerHTML=bar+`<div class="empty" style="margin:0 auto"><h3>No notes ${DATA.some(hasNote)?'match these filters':'yet'}</h3><p class="kvs">Open any title and tap <b>Write note</b>. Your notes collect here as a journal.</p></div>`;render.more=false;return}
+ const shown=items.slice(0,limit);const groups=[];shown.forEach(x=>{const k=x.watched.slice(0,7);let g=groups[groups.length-1];if(!g||g.k!=k)groups.push(g={k,a:[]});g.a.push(x)});
+ $('out').innerHTML=bar+groups.map(g=>`<div class="month jm"><h3>${MONL[+g.k.slice(5)-1]} ${g.k.slice(0,4)}</h3></div>`+g.a.map(x=>`<article class="jn${J.picked.has(x.id)?' picked':''}">${J.select?`<label class="sel"><input type="checkbox" data-pick="${esc(x.id)}" ${J.picked.has(x.id)?'checked':''}> Select</label>`:''}<div class="strip" style="${x.poster?`background-image:url('${IMG}w780${esc(x.poster)}')`:'background:var(--chip)'}"></div><div class="jbody"><h2>${esc(x.title)}</h2><p class="jmeta">${esc(noteMeta(x))} · ${words(x.note.text)} words</p><div class="prose">${md(x.note.text)}</div><div class="jact"><button class="ib" data-wr="${esc(x.id)}">Edit</button><button class="ib" data-cp="${esc(x.id)}">Copy</button><button class="ib" data-id="${esc(x.id)}">Details</button></div></div></article>`).join('')).join('')+(items.length>limit?`<div class="status">Loading more…</div>`:'');
+ render.more=items.length>limit;
+}
+let W=null,wIdle,wDraft;
+function openWriter(id){
+ const x=find(id);if(!x)return;
+ const saved=hasNote(x)?x.note.text:'';const draft=ls.get('sl-draft-'+id);
+ W={id,saved,created:x.note&&x.note.created||null};
+ $('wTitle').textContent=x.title;$('wMeta').textContent=noteMeta(x);
+ $('wStrip').style.backgroundImage=x.poster?`url('${IMG}w780${x.poster}')`:'none';
+ $('wText').value=(draft&&draft.text!=null&&draft.text!==saved)?draft.text:saved;
+ $('wStat').textContent=(draft&&draft.text!==saved)?'Restored unsaved draft':(saved?`Last edited ${new Date(x.note.edited||x.note.created).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}`:'');
+ $('writer').hidden=false;document.body.style.overflow='hidden';grow();wc();$('wText').focus();
+}
+function grow(){const t=$('wText');t.style.height='auto';t.style.height=Math.max(t.scrollHeight,window.innerHeight*.55)+'px'}
+function wc(){const n=words($('wText').value);$('wCount').textContent=`${n.toLocaleString('en-GB')} word${n==1?'':'s'}`}
+function commitNote(){
+ if(!W)return;const text=$('wText').value.replace(/\s+$/,'');
+ if(text===W.saved.replace(/\s+$/,'')){ls.del('sl-draft-'+W.id);return}
+ const x=find(W.id);if(!x)return;const e=clean(x);const now=new Date().toISOString();
+ if(text.trim()){W.created=W.created||now;e.note={text,created:W.created,edited:now}}else delete e.note;
+ change([{year:x._y,t:'put',e}]);W.saved=text;ls.del('sl-draft-'+W.id);$('wStat').textContent='Saved';
+}
+function closeWriter(){clearTimeout(wIdle);commitNote();const id=W&&W.id;W=null;$('writer').hidden=true;document.body.style.overflow='';if(openId&&openId==id)openDetail(id);else render()}
+$('wText').addEventListener('input',()=>{grow();wc();$('wStat').textContent='Editing…';clearTimeout(wDraft);wDraft=setTimeout(()=>{if(W)ls.set('sl-draft-'+W.id,{text:$('wText').value,at:Date.now()})},1500);clearTimeout(wIdle);wIdle=setTimeout(commitNote,10000)});
+$('wDone').onclick=closeWriter;
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='hidden'&&W){if(W)ls.set('sl-draft-'+W.id,{text:$('wText').value,at:Date.now()});commitNote()}});
+async function copyNote(id){const x=find(id);if(!hasNote(x))return;const txt=`${x.title}${x.year?` (${x.year})`:''}\n${noteMeta(x)}\n\n${x.note.text.trim()}\n`;try{await navigator.clipboard.writeText(txt);toast('Note copied')}catch(e){toast("Couldn't copy on this device")}}
+let ZIP_P;
+function loadZip(){return ZIP_P||(ZIP_P=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';s.onload=()=>res(window.JSZip);s.onerror=()=>{ZIP_P=null;rej(new Error('Could not load the Word exporter'))};document.head.appendChild(s)}))}
+const xe=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+function wruns(t,base=''){return t.split(/(\*\*[^*\n]+\*\*|\*[^*\n]+\*)/).filter(Boolean).map(seg=>{let rp=base,txt=seg;if(/^\*\*.+\*\*$/.test(seg)){rp+='<w:b/>';txt=seg.slice(2,-2)}else if(/^\*.+\*$/.test(seg)){rp+='<w:i/>';txt=seg.slice(1,-1)}return txt.split('\n').map((line,i)=>`${i?'<w:r><w:br/></w:r>':''}<w:r>${rp?`<w:rPr>${rp}</w:rPr>`:''}<w:t xml:space="preserve">${xe(line)}</w:t></w:r>`).join('')}).join('')}
+const wp=(inner,style)=>`<w:p>${style?`<w:pPr><w:pStyle w:val="${style}"/></w:pPr>`:''}${inner}</w:p>`;
+async function exportWord(ids){
+ if(!ids.length)return;
+ const notes=ids.map(find).filter(hasNote).sort((a,b)=>a.watched.localeCompare(b.watched));
+ try{
+  const Z=await loadZip();const zip=new Z();
+  const body=[wp(wruns('Screen Log notes'),'Title'),wp(wruns(`Exported ${niceDate(today())} · ${notes.length} note${notes.length==1?'':'s'}`),'Meta')];
+  notes.forEach(x=>{body.push(wp(wruns(`${x.title}${x.year?` (${x.year})`:''}`),'Heading1'));body.push(wp(wruns(noteMeta(x)),'Meta'));
+   x.note.text.trim().split(/\n\s*\n/).forEach(p=>{const L=p.split('\n');if(L.every(l=>/^>\s?/.test(l)))body.push(wp(wruns(L.map(l=>l.replace(/^>\s?/,'')).join('\n')),'Quote'));else body.push(wp(wruns(p)))})});
+  const W_NS='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  zip.file('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>');
+  zip.file('_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+  zip.file('word/_rels/document.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
+  zip.file('word/styles.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${W_NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="en-GB"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="300" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style><w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:after="80"/></w:pPr><w:rPr><w:b/><w:sz w:val="40"/><w:szCs w:val="40"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="480" w:after="40"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:sz w:val="30"/><w:szCs w:val="30"/></w:rPr></w:style><w:style w:type="paragraph" w:customStyle="1" w:styleId="Meta"><w:name w:val="Meta"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="200"/></w:pPr><w:rPr><w:i/><w:color w:val="6B6873"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:ind w:left="567"/></w:pPr><w:rPr><w:i/><w:color w:val="555555"/></w:rPr></w:style></w:styles>`);
+  zip.file('word/document.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W_NS}><w:body>${body.join('')}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`);
+  const blob=await zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+  const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=`Screen Log notes ${today()}.docx`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
+  toast(`Exported ${notes.length} note${notes.length==1?'':'s'} to Word`);J.select=false;J.picked.clear();render();
+ }catch(e){toast("Couldn't export: "+e.message)}
+}
+
 /* ---------- Backup ---------- */
 function download(name,text,type){const b=new Blob([text],{type});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
 function backupJson(){const years={};Object.keys(S.years).sort().forEach(y=>years[y]={year:y,entries:S.years[y].entries.map(clean)});return JSON.stringify({app:'Screen Log',format:1,exported:new Date().toISOString(),index:{version:1,years:Object.keys(years)},overrides:ovr(),years},null,1)}
 function backupCsv(){
- const cols=['Watched','Watch year','Title','Original title','Type','Season','Release year','Genres','Main country','Other countries','Director / creator','Cast (top 5)','Runtime (mins)','Episodes','Network','Cinema','Date approximate','IMDb','TMDB'];
+ const cols=['Watched','Watch year','Title','Original title','Type','Season','Release year','Genres','Main country','Other countries','Director / creator','Cast (top 5)','Runtime (mins)','Episodes','Network','Cinema','Date approximate','IMDb','TMDB','Note'];
  const q=v=>{v=v==null?'':String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
- const rows=[...DATA].sort((a,b)=>a.watched.localeCompare(b.watched)).map(x=>[x.watched,x._y,x.title,x.originalTitle,x.kind=='tv'?'TV':'Film',x.season||'',x.year,x.genres.join('; '),x.countries[0]?cname(x.countries[0]):'',x.countries.slice(1).map(cname).join('; '),x.people.join('; '),x.cast.slice(0,5).join('; '),x.kind=='movie'?x.runtime||'':'',x.episodes||'',x.network||'',x.cinema?'Yes':'',x.dateApprox?'Yes':'',x.imdb||'',x.tmdb||'']);
+ const rows=[...DATA].sort((a,b)=>a.watched.localeCompare(b.watched)).map(x=>[x.watched,x._y,x.title,x.originalTitle,x.kind=='tv'?'TV':'Film',x.season||'',x.year,x.genres.join('; '),x.countries[0]?cname(x.countries[0]):'',x.countries.slice(1).map(cname).join('; '),x.people.join('; '),x.cast.slice(0,5).join('; '),x.kind=='movie'?x.runtime||'':'',x.episodes||'',x.network||'',x.cinema?'Yes':'',x.dateApprox?'Yes':'',x.imdb||'',x.tmdb||'',hasNote(x)?x.note.text:'']);
  return '﻿'+[cols,...rows].map(r=>r.map(q).join(',')).join('\r\n');
 }
 $('bkJson').onclick=()=>{download(`Screen Log backup ${today()}.json`,backupJson(),'application/json');toast('Full backup downloaded')};
@@ -761,7 +870,7 @@ function openNumbers(){
  const fig=(v,l)=>`<div><b>${v}</b><span>${l}</span></div>`;
  const list=(title,arr,key,fmt=v=>v)=>{if(!arr.length)return '';const max=arr[0][1];return `<section><h3>${title}</h3>${arr.map(([v,c])=>`<div class="rk"><button data-nf="${key}|${esc(v)}">${esc(fmt(v))}</button><em>${c}</em><i><u style="width:${Math.round(c/max*100)}%"></u></i></div>`).join('')}</section>`};
  $('numTitle').textContent=`${label} in numbers`;
- $('numBody').innerHTML=`<div class="big">${fig(scope.length,'titles')}${fig(films.length,'films')}${fig(tv,'TV shows')}${fig(cin,'at the cinema')}${fig(hours.toLocaleString('en-GB'),'hours of film')}${months&&months[1]?fig(months[0],`busiest month · ${months[1]} titles`):''}${years?fig(years[0],`busiest year · ${years[1]} titles`):''}</div>
+ $('numBody').innerHTML=`<div class="big">${fig(scope.length,'titles')}${fig(films.length,'films')}${fig(tv,'TV shows')}${fig(cin,'at the cinema')}${fig(scope.filter(hasNote).length,'notes written')}${fig(hours.toLocaleString('en-GB'),'hours of film')}${months&&months[1]?fig(months[0],`busiest month · ${months[1]} titles`):''}${years?fig(years[0],`busiest year · ${years[1]} titles`):''}</div>
  <div class="ranks">${list('Most-watched cast',top(x=>x.cast),'fp')}${list('Directors and creators',top(x=>x.people),'fd')}${list('Genres',top(x=>x.genres),'fg')}${list('Countries',top(x=>x.countries.slice(0,1)),'fc',cname)}</div>
  <p class="hint" style="margin-top:18px">Based on ${scope.length} ${scope.length==1?'title':'titles'}${st.year?' in '+st.year:' across all years'}. Cast counts use each title's top-billed cast. Tap a name to see every title with them.</p>`;
  $('numbox').classList.add('on');
@@ -820,8 +929,8 @@ $('forget').onclick=async()=>{if(hasPending()&&!await ask('Unsaved changes','Som
 $('goImport').onclick=openImport;$('goSync').onclick=()=>{$('setbox').classList.remove('on');syncDown()};
 
 /* ---------- Wiring ---------- */
-function setView(v){pref.view=v;ls.set(K_PREF,pref);$('vTile').setAttribute('aria-pressed',v=='tile');$('vList').setAttribute('aria-pressed',v=='list');render()}
-$('vTile').onclick=()=>setView('tile');$('vList').onclick=()=>setView('list');
+function setView(v){pref.view=v;ls.set(K_PREF,pref);$('vTile').setAttribute('aria-pressed',v=='tile');$('vList').setAttribute('aria-pressed',v=='list');$('vNotes').setAttribute('aria-pressed',v=='notes');limit=150;render()}
+$('vTile').onclick=()=>setView('tile');$('vNotes').onclick=()=>setView('notes');$('vList').onclick=()=>setView('list');
 const toggleTheme=()=>{const r=document.documentElement;const dark=r.dataset.theme=='dark'||(!r.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches);r.dataset.theme=dark?'light':'dark';pref.theme=r.dataset.theme;ls.set(K_PREF,pref)};
 $('theme').onclick=toggleTheme;$('theme2').onclick=toggleTheme;
 $('openS').onclick=openSettings;$('openS2').onclick=openSettings;
@@ -834,7 +943,7 @@ $('fCountry').onchange=e=>{st.country=e.target.value;limit=150;render()};
 $('fCast').oninput=e=>{st.cast=e.target.value.trim();limit=150;render()};
 $('fDir').oninput=e=>{st.dir=e.target.value.trim();limit=150;render()};
 let qt;$('q').oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{st.q=e.target.value.trim();limit=150;render()},150)};
-$('clearF').onclick=()=>{Object.assign(st,{months:new Set(),type:'all',cin:false,genre:'',country:'',cast:'',dir:'',q:''});['fGenre','fCountry','fCast','fDir','q'].forEach(i=>$(i).value='');limit=150;render()};
+$('clearF').onclick=()=>{Object.assign(st,{months:new Set(),type:'all',cin:false,nt:false,genre:'',country:'',cast:'',dir:'',q:''});['fGenre','fCountry','fCast','fDir','q'].forEach(i=>$(i).value='');limit=150;render()};
 function wholeLog(){st.months.clear();st.year='';closeDetail();limit=150}
 document.addEventListener('click',async e=>{
  const t=e.target.closest('button,a,summary');if(!t)return;const d=t.dataset;
@@ -843,8 +952,14 @@ document.addEventListener('click',async e=>{
  if(d.y){st.year=d.y=='*'?'':d.y;limit=150;render();return}
  if(d.t){st.type=d.t;limit=150;render();return}
  if(d.cin!=null){st.cin=d.cin=='1';limit=150;render();return}
+ if(d.nt!=null){st.nt=d.nt=='1';limit=150;render();return}
+ if(d.wr){openWriter(d.wr);return}
+ if(d.cp){copyNote(d.cp);return}
+ if(t.id=='jSelect'){J.select=!J.select;J.picked.clear();render();return}
+ if(t.id=='jAll'){const vis=[...document.querySelectorAll('[data-pick]')].map(c=>c.dataset.pick);const all=vis.every(i=>J.picked.has(i));vis.forEach(i=>all?J.picked.delete(i):J.picked.add(i));render();return}
+ if(t.id=='jExport'){exportWord([...J.picked]);return}
  if(d.m!=null){const m=+d.m;st.months.has(m)?st.months.delete(m):st.months.add(m);limit=150;render();return}
- if(d.x){const k=d.x;if(/^m\d+$/.test(k))st.months.delete(+k.slice(1));else if(k=='type')st.type='all';else if(k=='cin')st.cin=false;else{st[k]='';$({genre:'fGenre',country:'fCountry',cast:'fCast',dir:'fDir',q:'q'}[k]).value=''}render();return}
+ if(d.x){const k=d.x;if(/^m\d+$/.test(k))st.months.delete(+k.slice(1));else if(k=='type')st.type='all';else if(k=='cin')st.cin=false;else if(k=='nt')st.nt=false;else{st[k]='';$({genre:'fGenre',country:'fCountry',cast:'fCast',dir:'fDir',q:'q'}[k]).value=''}render();return}
  if(d.fp!=null){wholeLog();st.cast=d.fp;$('fCast').value=d.fp;render();toast('Everything with '+d.fp);return}
  if(d.fd!=null){wholeLog();st.dir=d.fd;$('fDir').value=d.fd;render();toast('Everything by '+d.fd);return}
  if(d.fg!=null){wholeLog();st.genre=d.fg;$('fGenre').value=d.fg;render();return}
@@ -860,8 +975,9 @@ document.addEventListener('click',async e=>{
  if(t.id=='dEdit'){$('dEditBox').hidden=!$('dEditBox').hidden;return}
  if(t.id=='dSave'){const x=find(openId),v=$('dDate').value;if(!x||!/^\d{4}-\d{2}-\d{2}$/.test(v))return;const nid=moveEntryDate(x,v,$('dApprox').checked);openDetail(nid);toast('Date saved');return}
 });
+document.addEventListener('change',e=>{const c=e.target.closest('[data-pick]');if(!c)return;c.checked?J.picked.add(c.dataset.pick):J.picked.delete(c.dataset.pick);c.closest('.jn').classList.toggle('picked',c.checked);const n=J.picked.size;$('jExport').textContent=`Export ${n} to Word`;$('jExport').disabled=!n});
 document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m&&m.id!='confirmbox')m.classList.remove('on')}));
-document.addEventListener('keydown',e=>{if(e.key!='Escape')return;if($('confirmbox').classList.contains('on'))return $('cNo').click();const m=[...document.querySelectorAll('.modal.on')].pop();if(m)return m.classList.remove('on');if(openId)return closeDetail();closeF()});
+document.addEventListener('keydown',e=>{if(e.key!='Escape')return;if(!$('writer').hidden)return closeWriter();if($('confirmbox').classList.contains('on'))return $('cNo').click();const m=[...document.querySelectorAll('.modal.on')].pop();if(m)return m.classList.remove('on');if(openId)return closeDetail();closeF()});
 window.addEventListener('pagehide',()=>{if(hasPending())saveAll()});
 boot();
 }
