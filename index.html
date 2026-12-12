@@ -478,7 +478,7 @@ async function buildEntry({imdb=null,tmdb=null,watched,watchYear,source,dateAppr
  if(kind=='tv'&&o.season){try{const sz=await tm(`/tv/${d.id}/season/${o.season}`);e.season=o.season;e.poster=sz.poster_path||e.poster;e.synopsis=sz.overview||e.synopsis;e.episodes=(sz.episodes||[]).length||e.episodes;e.seasons=null;if(sz.air_date)e.year=sz.air_date.slice(0,4)}catch(err){e.season=o.season}}
  e.id=`e_${watchYear}_${e.imdb||('tmdb'+kind[0]+d.id)}`;
  if(imdbKind=='episode'&&!(o.patch&&o.patch.kind))e.kind='tv'; // a patch.kind correction beats the episode rule
- else if(imdbKind&&imdbKind!=kind)e.flag='typemismatch';
+ else if(imdbKind&&imdbKind!='episode'&&imdbKind!=kind)e.flag='typemismatch';
  else if(kind=='tv'&&e.episodes&&e.episodes<2)e.flag='oneep';
  return e;
 }
