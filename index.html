@@ -907,11 +907,28 @@ async function boot(){
  if(!(ss.get(K_UNLOCK)=='1'||cfg.remember)){show('lock');$('lPass').focus();return}
  startApp();
 }
+/* ---------- Self-update ----------
+   version.json (next to index.html) holds the current build. If it differs from
+   BUILD below, the app reloads itself from a fresh URL. Bump BUILD here AND in
+   version.json on every deploy. */
+const BUILD='2026-12-12.3';
+async function checkUpdate(){
+ try{
+  const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
+  const v=(await r.json()).build;if(!v||v==BUILD)return;
+  if(sessionStorage.getItem('sl-upd')==v)return; // already tried this build once this session: don't loop
+  // never interrupt writing or an open panel; try again next time the app comes back into view
+  if(!$('writer').hidden||document.querySelector('.modal.on,#numbox.on,#setbox.on'))return;
+  sessionStorage.setItem('sl-upd',v);
+  try{saveCache()}catch(e){}
+  location.replace(location.pathname+'?v='+encodeURIComponent(v));
+ }catch(e){}
+}
 let started=false;
 function startApp(){
  show('app');if(started)return;started=true;
- setView(pref.view);loadCache();rebuild();syncDown();
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible')syncDown();else if(hasPending())saveAll()});
+ setView(pref.view);loadCache();rebuild();syncDown();checkUpdate();
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'){checkUpdate();syncDown()}else if(hasPending())saveAll()});
 }
 $('setupForm').onsubmit=async e=>{
  e.preventDefault();$('setupErr').textContent='';
