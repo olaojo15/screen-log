@@ -978,7 +978,8 @@ function openNumbers(){
  const scope=DATA.filter(x=>!st.year||x._y==st.year),label=st.year||'All years';
  const films=scope.filter(x=>x.kind=='movie'),tv=scope.length-films.length,cin=scope.filter(x=>x.cinema).length;
  const hours=Math.round(films.reduce((a,x)=>a+(x.runtime||0),0)/60);
- const top=(f,n=6)=>{const m={};scope.forEach(x=>f(x).forEach(v=>{if(v)m[v]=(m[v]||0)+1}));return Object.entries(m).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,n)};
+ const uniq=[...new Map(scope.map(x=>[favKey(x),x])).values()]; // one per title, so rewatches and seasons count once in the rankings
+ const top=(f,n=6)=>{const m={};uniq.forEach(x=>f(x).forEach(v=>{if(v)m[v]=(m[v]||0)+1}));return Object.entries(m).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,n)};
  const months=st.year?MONL.map((m,i)=>[m,scope.filter(x=>+x.watched.slice(5,7)-1==i).length]).sort((a,b)=>b[1]-a[1])[0]:null;
  const years=!st.year?Object.entries(scope.reduce((m,x)=>(m[x._y]=(m[x._y]||0)+1,m),{})).sort((a,b)=>b[1]-a[1])[0]:null;
  const fig=(v,l)=>`<div><b>${v}</b><span>${l}</span></div>`;
@@ -995,7 +996,7 @@ function openNumbers(){
  $('numTitle').textContent=`${label} in numbers`;
  $('numBody').innerHTML=`<div class="big">${fig(scope.length,'titles')}${fig(films.length,'films')}${fig(tv,'TV shows')}${fig(cin,'at the cinema')}<button class="figb" data-favn="1"${favN?'':' disabled'}><b>${favN}</b><span>★ ${favN==1?'favourite':'favourites'}${favN?' · tap to see':''}</span></button>${fig(scope.filter(hasNote).length,'notes written')}${fig(hours.toLocaleString('en-GB'),'hours of film')}${months&&months[1]?fig(months[0],`busiest month · ${months[1]} titles`):''}${years?fig(years[0],`busiest year · ${years[1]} titles`):''}</div>
  <div class="ranks">${list('Most-watched cast',top(x=>x.cast),'fp')}${list('Directors and creators',top(x=>x.people),'fd')}${list('Genres',top(x=>x.genres),'fg')}${list('Countries',top(x=>x.countries.slice(0,1)),'fc',cname)}${decs}</div>
- <p class="hint" style="margin-top:18px">Based on ${scope.length} ${scope.length==1?'title':'titles'}${st.year?' in '+st.year:' across all years'}. Cast counts use each title's top-billed cast. Tap a name to see every title with them.</p>`;
+ <p class="hint" style="margin-top:18px">Based on ${scope.length} ${scope.length==1?'title':'titles'}${st.year?' in '+st.year:' across all years'}. In the rankings each title counts once, however many times you watched it. Cast counts use each title's top-billed cast. Tap a name to see every title with them.</p>`;
  $('numbox').classList.add('on');
 }
 
@@ -1022,7 +1023,7 @@ async function boot(){
    version.json (next to index.html) holds the current build. If it differs from
    BUILD below, the app reloads itself from a fresh URL. Bump BUILD here AND in
    version.json on every deploy. */
-const BUILD='2026-12-12.6';
+const BUILD='2026-12-13.1';
 async function checkUpdate(){
  try{
   const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
