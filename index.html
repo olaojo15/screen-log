@@ -424,6 +424,8 @@ const DEFAULT_OVR={
  // Keys are an IMDb ID, or IMDb ID@date for a single viewing (e.g. a later season).
  // {skip:true} leaves one IMDb row out of imports; {season:n} marks a viewing as a specific season.
  'tt26450613@2026-08-16':{season:2}, // A Shop for Killers: June = series, August = Season 2 (Ola, 12 Dec 2026; replaces the earlier skip rule)
+  'tt27982433@2024-05-05':{season:1}, // Diarra from Detroit S1 (Ola, 14 Dec 2026)
+ 'tt27982433@2026-10-04':{season:2}, // Diarra from Detroit S2 (Ola, 14 Dec 2026)
   'tt6157190@2026-01-15':{season:2}, // Dr. Romantic S2 (Ola, 14 Dec 2026: watched before Doctor Slump; date approximate)
  'tt6157190@2026-02-01':{season:3}, // Dr. Romantic S3 (same)
   // Main-country hand-fixes (v3.4, 12 Dec 2026): {main:'XX'} sets countries[0].
@@ -1097,7 +1099,7 @@ async function boot(){
    version.json (next to index.html) holds the current build. If it differs from
    BUILD below, the app reloads itself from a fresh URL. Bump BUILD here AND in
    version.json on every deploy. */
-const BUILD='2026-12-14.2';
+const BUILD='2026-12-14.3';
 async function checkUpdate(){
  try{
   const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
@@ -1130,10 +1132,25 @@ async function fixCountries(){
   if(ops.length){change(ops);if(moved)toast(`Main country corrected for ${moved} film${moved==1?'':'s'}`)}
  }catch(e){}finally{fixing=false}
 }
+/* Season overrides added after a title was logged: any entry whose IMDb ID + watch date has an
+   override {season:n} that the entry doesn't carry yet is rebuilt from TMDB with that season's poster,
+   synopsis and episode count. Personal fields (date, notes, favourite, cinema, approx flag, id) are kept. */
+let seasoning=false;
+async function applySeasons(){
+ if(seasoning||!cfg||!cfg.tmdb)return;const O=ovr();
+ const todo=DATA.filter(x=>x.kind=='tv'&&x.imdb&&x.tmdb&&!x.manual&&(O[x.imdb+'@'+x.watched]||{}).season&&x.season!=O[x.imdb+'@'+x.watched].season);
+ if(!todo.length)return;seasoning=true;
+ try{const ops=[];
+  await pool(todo,4,async x=>{const e=await buildEntry({imdb:x.imdb,tmdb:['tv',x.tmdb],watched:x.watched,watchYear:x._y,source:x.source,dateApprox:x.dateApprox});
+   ['id','note','fav','cinema','dateApprox','source','kind'].forEach(k=>{if(x[k]!==undefined)e[k]=x[k];else delete e[k]});delete e.flag;
+   ops.push({year:x._y,t:'put',e})});
+  if(ops.length){change(ops);toast(`Season details updated for ${ops.length} entr${ops.length==1?'y':'ies'}`)}
+ }catch(e){}finally{seasoning=false}
+}
 let started=false;
 function startApp(){
  show('app');if(started)return;started=true;
- setView(pref.view);loadCache();rebuild();syncDown().then(fixCountries);checkUpdate();
+ setView(pref.view);loadCache();rebuild();syncDown().then(fixCountries).then(applySeasons);checkUpdate();
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'){checkUpdate();syncDown()}else if(hasPending())saveAll()});
 }
 $('setupForm').onsubmit=async e=>{
