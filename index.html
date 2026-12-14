@@ -375,8 +375,8 @@ aside{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 90px);ov
   </div>
   <div class="sec"><h3>Quotes</h3>
    <p class="hint" style="margin:0 0 10px" id="qInfo">Quotes come from your Readwise Quotations collections.</p>
-   <label class="ib" style="display:inline-flex;align-items:center;cursor:pointer">Import quotes file<input type="file" id="qFile" accept=".json" hidden></label>
-   <p class="hint">Adds new quotes and refreshes existing ones (matched by their Readwise ID). Nothing is deleted.</p>
+   <label class="ib" style="display:inline-flex;align-items:center;cursor:pointer">Import data file<input type="file" id="qFile" accept=".json" hidden></label>
+   <p class="hint">For quotes and corrections files that Claude prepares. Quotes are added or refreshed (matched by their Readwise ID); corrections are saved to your private data. Nothing is deleted.</p>
   </div>
   <div class="sec"><h3>This device</h3>
    <button class="ib" id="lockNow">Lock now</button>
@@ -420,45 +420,13 @@ const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','De
 const MONL=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const GENRE_SPLIT={'Action & Adventure':['Action','Adventure'],'Sci-Fi & Fantasy':['Science Fiction','Fantasy'],'War & Politics':['War','Politics']};
 // Starter hand corrections. Saved to data/overrides.json on first save; the repo copy wins afterwards.
-const DEFAULT_OVR={
- // Keys are an IMDb ID, or IMDb ID@date for a single viewing (e.g. a later season).
- // {skip:true} leaves one IMDb row out of imports; {season:n} marks a viewing as a specific season.
- 'tt26450613@2026-08-16':{season:2}, // A Shop for Killers: June = series, August = Season 2 (Ola, 12 Dec 2026; replaces the earlier skip rule)
-  'tt27982433@2024-05-05':{season:1}, // Diarra from Detroit S1 (Ola, 14 Dec 2026)
- 'tt27982433@2026-10-04':{season:2}, // Diarra from Detroit S2 (Ola, 14 Dec 2026)
-  'tt6157190@2026-01-15':{season:2}, // Dr. Romantic S2 (Ola, 14 Dec 2026: watched before Doctor Slump; date approximate)
- 'tt6157190@2026-02-01':{season:3}, // Dr. Romantic S3 (same)
-  // Main-country hand-fixes (v3.4, 12 Dec 2026): {main:'XX'} sets countries[0].
- tt1615160:{main:'CN'}, // The Foreigner: Ola's call
- tt1121096:{main:'US'}, // Seventh Son: TMDB origin CA,US,GB
- tt2652118:{main:'US'}, // Crouching Tiger, Hidden Dragon: Sword of Destiny: TMDB origin HK
- tt0945513:{main:'US'}, // Source Code: TMDB origin CA,US
- tt3513498:{main:'US'}, // The Lego Movie 2: TMDB origin CA,US
- tt4116284:{main:'US'}, // The Lego Batman Movie: TMDB origin DK
- tt8404256:{main:'US'}, // Snake Eyes: G.I. Joe Origins: TMDB origin CA,US
- tt10521144:{main:'US'}, // Nightbooks: TMDB origin CA,US
- tt10763820:{main:'US'}, // Night Teeth: TMDB origin GB,US
- tt2331047:{main:'US'}, // Rememory: TMDB origin CA,US
- tt12299608:{main:'US'}, // Mickey 17: TMDB origin GB,US
- tt33764258:{main:'US'}, // The Odyssey (2026): TMDB origin GB,US
- tt5096470:{main:'GB'}, // Love Wedding Repeat: TMDB origin US,GB
- tt7504818:{main:'GB'}, // Ron's Gone Wrong: TMDB origin US,GB
- tt6269658:{main:'MX'}, // Monster Island: Mexican animation, TMDB origin MX,US
- tt6155172:{main:'MX'}, // Roma (Cuarón): TMDB origin US
- tt26493903:{patch:{countries:['US']}}, // The Legend of the 81-Point Game: no country on TMDB
- tt3813132:{patch:{countries:['US']}}, // The '84 Draft (30 for 30): no country on TMDB
- tt5228262:{patch:{countries:['US']}}, // A Happening of Monumental Proportions: no country on TMDB (Ola, 12 Dec 2026)
- tt2132308:{patch:{countries:['US']}}, // Design & Thinking: no country on TMDB (Ola)
- tt5362352:{patch:{countries:['US']}}, // DC's Legends of Tomorrow: Their Time Is Now: no country on TMDB (Ola)
- tt0329200:{patch:{kind:'movie'}}, // Home Alone 4: IMDb lists it as a Wonderful World of Disney episode; Ola: Film
- tt7897178:{tmdb:['movie',487262]}, // American Masters: Lorraine Hansberry: IMDb ID not linked on TMDB; files as TV (episode rule)
- tt15168124:{tmdb:['movie',888491]}, // Music Box: Juice WRLD: Into the Abyss: IMDb ID maps to a TMDB placeholder
- 'tt7821582@2021-11-19':{season:2}, // Truth Be Told: second 2021 viewing is Season 2 (Ola, 12 Dec 2026)
- tt38095741:{tmdb:['tv',299157],patch:{altTitles:['A History of Losers'],originalTitle:'찌질의 역사',countries:['KR'],language:'ko'}},
- tt15402976:{manual:{kind:'tv',title:'Untold',originalTitle:'Untold',altTitles:[],year:'2021',poster:'/4tWM1aIzhCvr1MoXpTroU8TFLrJ.jpg',synopsis:'Netflix anthology of feature-length sports documentaries, each telling the inside story of a scandal, upset or fall from grace.',genres:['Documentary'],countries:['US'],language:'en',runtime:null,seasons:null,episodes:null,network:'Netflix',cast:[],people:['Chapman Way','Maclain Way'],peopleLabel:'Creators'}}
-};
+const DEFAULT_OVR={};
+// Corrections live only in the private data repo (data/overrides.json), never in this public file.
+// Keys are an IMDb ID, or IMDb ID@date for a single viewing (e.g. a later season):
+// {skip:true} · {tmdb:[kind,id]} · {patch:{…}} · {season:n} · {main:'XX'} · {manual:{…}}.
+// New ones arrive through Settings → Import data file (a "fixes" file Claude prepares).
 // Corrections Ola has withdrawn: removed from overrides.json on every device's next sync.
-const RETIRED_OVR=['tt26450613@2026-06-28'];
+const RETIRED_OVR=[];
 const K_CFG='sl-config',K_CACHE='sl-cache-v1',K_PREF='sl-pref',K_UNLOCK='sl-unlocked';
 
 const $=id=>document.getElementById(id);
@@ -909,7 +877,7 @@ let XLSX_P;
 function loadXlsx(){return XLSX_P||(XLSX_P=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>res(window.XLSX);s.onerror=()=>{XLSX_P=null;rej(new Error('Could not load the spreadsheet reader'))};document.head.appendChild(s)}))}
 function normDate(v){if(!v)return null;if(v instanceof Date)return `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,'0')}-${String(v.getDate()).padStart(2,'0')}`;const s=String(v).trim();let m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[0];m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);if(m){const y=m[3].length==2?'20'+m[3]:m[3];return `${y}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`}return null}
 // IMDb title types: newer exports say 'TV Series', older ones 'tvSeries'. Specials, TV films and videos count as films.
-// IMDb episodes (anthology docs like 30 for 30, Untold) are standalone films on TMDB, but Ola files them as TV.
+// IMDb episodes (anthology docs) are standalone films on TMDB, but they are filed as TV.
 const imdbKindOf=t=>{t=String(t||'').toLowerCase().replace(/[\s_-]/g,'');if(!t)return null;if(/tvseries|miniseries/.test(t))return 'tv';if(/episode/.test(t))return 'episode';return 'movie'};
 let IMP=null;
 function openImport(){['imp2','imp3'].forEach(i=>$(i).hidden=true);$('imp3').innerHTML='';IMP=null;$('imp1').hidden=false;$('iErr').textContent='';$('iFiles').value='';$('iYear').value='';$('iApprox').checked=false;$('iRefresh').checked=false;$('setbox').classList.remove('on');$('importbox').classList.add('on')}
@@ -1099,7 +1067,7 @@ async function boot(){
    version.json (next to index.html) holds the current build. If it differs from
    BUILD below, the app reloads itself from a fresh URL. Bump BUILD here AND in
    version.json on every deploy. */
-const BUILD='2026-12-14.3';
+const BUILD='2026-12-14.5';
 async function checkUpdate(){
  try{
   const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
@@ -1178,7 +1146,14 @@ $('setForm').onsubmit=async e=>{
 };
 $('lockNow').onclick=()=>{try{sessionStorage.removeItem(K_UNLOCK)}catch(e){}cfg.remember=false;ls.set(K_CFG,cfg);$('setbox').classList.remove('on');show('lock')};
 $('forget').onclick=async()=>{if(hasPending()&&!await ask('Unsaved changes','Some changes have not reached GitHub yet and will be lost. Forget this device anyway?','Forget'))return;if(!hasPending()&&!await ask('Forget this device?','This clears your passcode, token, TMDB key and cached copy from this browser. Your data on GitHub is untouched.','Forget'))return;[K_CFG,K_CACHE].forEach(ls.del);try{sessionStorage.clear()}catch(e){}location.reload()};
-$('qFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const r=importQuotes(JSON.parse(await f.text()));toast(`Quotes imported: ${r.added} new, ${r.updated} refreshed${r.skipped?`, ${r.skipped} skipped`:''}`);$('setbox').classList.remove('on');setView('quotes')}catch(err){toast("Couldn't import quotes: "+err.message)}e.target.value=''};
+/* A data file Claude prepares: quotes ({items}) and/or corrections ({overrides}). Corrections are merged
+   into the private overrides.json (a key in the file replaces the same key), then season fixes are applied. */
+function importFixes(o){if(!o||typeof o!='object')return 0;let n=0;for(const[k,v]of Object.entries(o)){if(!/^tt\d+(@\d{4}-\d\d-\d\d)?$/.test(k)||!v||typeof v!='object')continue;S.ovr[k]=v;n++}if(n){S.ovrDirty=true;saveCache();scheduleSave()}return n}
+$('qFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());const msg=[];
+ if(d.overrides){const n=importFixes(d.overrides);msg.push(`${n} correction${n==1?'':'s'} saved`)}
+ if(d.items){const r=importQuotes(d);msg.push(`quotes: ${r.added} new, ${r.updated} refreshed${r.skipped?`, ${r.skipped} skipped`:''}`)}
+ if(!msg.length)throw new Error('Nothing to import in that file.');
+ toast('Imported — '+msg.join(' · '));$('setbox').classList.remove('on');if(d.items)setView('quotes');if(d.overrides){rebuild();render();applySeasons()}}catch(err){toast("Couldn't import: "+err.message)}e.target.value=''};
 $('goImport').onclick=openImport;$('goSync').onclick=()=>{$('setbox').classList.remove('on');syncDown()};
 
 /* ---------- Wiring ---------- */
