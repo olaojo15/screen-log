@@ -100,6 +100,7 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 9
    <button id="vTile" aria-pressed="true" title="Tile view">▦<span class="onlywide">&nbsp;Tiles</span></button>
    <button id="vList" aria-pressed="false" title="List view">☰<span class="onlywide">&nbsp;List</span></button>
    <button id="vNotes" aria-pressed="false" title="Notes view">✎<span class="onlywide">&nbsp;Notes</span></button>
+    <button id="vQuotes" aria-pressed="false" title="Quotes">❝<span class="onlywide">&nbsp;Quotes</span></button>
     <button id="vWatch" aria-pressed="false" title="Watchlist">◷<span class="onlywide">&nbsp;Watchlist</span></button>
   </div>
   <button class="ib onlynarrow" id="openF">Filters <b id="fCount"></b></button>
@@ -218,6 +219,25 @@ aside{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 90px);ov
 .sel input{width:20px;height:20px}
 .jn.picked{outline:2px solid var(--red)}
 .month.jm{max-width:720px;margin-inline:auto}
+.qview aside,.qview #openF{display:none!important}.qview .wrap{grid-template-columns:minmax(0,1fr)!important}
+.qtools{display:flex;flex-wrap:wrap;gap:10px 18px;margin:2px 0 8px}
+.qwall{column-width:330px;column-gap:20px;margin-bottom:26px}
+.qc{break-inside:avoid;display:inline-block;width:100%;margin:0 0 20px;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.qstrip{height:84px;background-size:cover;background-position:center 30%;opacity:.38;-webkit-mask-image:linear-gradient(#000,transparent);mask-image:linear-gradient(#000,transparent)}
+.qbody{padding:0 22px 18px;margin-top:-46px;position:relative}
+.qc blockquote,.qd blockquote{margin:0;font-family:'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif;font-size:19px;line-height:1.5;color:var(--ink);position:relative;padding-top:30px}
+.qc blockquote::before,.qd blockquote::before{content:'\201C';position:absolute;top:-6px;left:-2px;font-size:58px;line-height:1;color:var(--red);font-family:Georgia,serif}
+.qmeta{margin:12px 0 0;font-size:13px;color:var(--mute)}.qmeta span{color:var(--ink)}
+.qmeta .lnk{font-size:13px;font-weight:600}
+.month.qy h3{font-family:Archivo;font-weight:800}
+.qsec{margin:0 0 18px;padding:14px 0 2px;border-top:1px solid var(--line)}
+.qsec h4{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:14px}
+.qic svg{width:16px;height:16px;fill:var(--red);stroke:none}
+.qd{margin:0 0 14px}.qd blockquote{font-size:17px;padding-top:24px}.qd blockquote::before{font-size:46px}
+.qd figcaption{font-size:12px;color:var(--mute);margin-top:6px}
+.qm svg,.icn.qm svg{fill:currentColor;stroke:none}
+.cin.qm{background:var(--red)}.cin.qm svg{width:17px;height:17px}.icn.qm{color:var(--red)}
+@media(max-width:600px){.qc blockquote{font-size:17px}.qbody{padding:0 16px 14px}}
 @media(max-width:600px){.jbody{padding:0 18px 18px}.strip{height:90px}.jbody{margin-top:-44px}}
 .writer{position:fixed;inset:0;z-index:80;background:var(--bg);overflow:auto;padding-bottom:env(safe-area-inset-bottom)}
 .wbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
@@ -352,6 +372,11 @@ aside{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 90px);ov
    <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="ib" id="bkJson">Full backup (.json)</button><button class="ib" id="bkCsv">Spreadsheet (.csv)</button></div>
    <p class="hint">The full backup has everything Screen Log stores and could be used to restore it. The spreadsheet opens in Excel or Numbers.</p>
   </div>
+  <div class="sec"><h3>Quotes</h3>
+   <p class="hint" style="margin:0 0 10px" id="qInfo">Quotes come from your Readwise Quotations collections.</p>
+   <label class="ib" style="display:inline-flex;align-items:center;cursor:pointer">Import quotes file<input type="file" id="qFile" accept=".json" hidden></label>
+   <p class="hint">Adds new quotes and refreshes existing ones (matched by their Readwise ID). Nothing is deleted.</p>
+  </div>
   <div class="sec"><h3>This device</h3>
    <button class="ib" id="lockNow">Lock now</button>
    <button class="ib" id="forget">Forget this device</button>
@@ -475,9 +500,9 @@ async function ghPut(path,data,sha,msg){
 }
 
 /* ---------- Store: per-year files + pending ops (survive reloads and conflicts) ---------- */
-const S={index:{version:1,years:[]},indexSha:null,indexDirty:false,years:{},ovr:{},ovrSha:null,ovrDirty:false,pending:{},wl:[],wlSha:null,wlDirty:false};
-function loadCache(){const c=ls.get(K_CACHE);if(!c)return;Object.assign(S,{index:c.index||S.index,indexSha:c.indexSha||null,indexDirty:!!c.indexDirty,years:c.years||{},ovr:c.ovr||{},ovrSha:c.ovrSha||null,ovrDirty:!!c.ovrDirty,pending:c.pending||{},wl:c.wl||[],wlSha:c.wlSha||null,wlDirty:!!c.wlDirty})}
-function saveCache(){ls.set(K_CACHE,{index:S.index,indexSha:S.indexSha,indexDirty:S.indexDirty,years:S.years,ovr:S.ovr,ovrSha:S.ovrSha,ovrDirty:S.ovrDirty,pending:S.pending,wl:S.wl,wlSha:S.wlSha,wlDirty:S.wlDirty})}
+const S={index:{version:1,years:[]},indexSha:null,indexDirty:false,years:{},ovr:{},ovrSha:null,ovrDirty:false,pending:{},wl:[],wlSha:null,wlDirty:false,qt:[],qtSha:null,qtDirty:false};
+function loadCache(){const c=ls.get(K_CACHE);if(!c)return;Object.assign(S,{index:c.index||S.index,indexSha:c.indexSha||null,indexDirty:!!c.indexDirty,years:c.years||{},ovr:c.ovr||{},ovrSha:c.ovrSha||null,ovrDirty:!!c.ovrDirty,pending:c.pending||{},wl:c.wl||[],wlSha:c.wlSha||null,wlDirty:!!c.wlDirty,qt:c.qt||[],qtSha:c.qtSha||null,qtDirty:!!c.qtDirty})}
+function saveCache(){ls.set(K_CACHE,{index:S.index,indexSha:S.indexSha,indexDirty:S.indexDirty,years:S.years,ovr:S.ovr,ovrSha:S.ovrSha,ovrDirty:S.ovrDirty,pending:S.pending,wl:S.wl,wlSha:S.wlSha,wlDirty:S.wlDirty,qt:S.qt,qtSha:S.qtSha,qtDirty:S.qtDirty})}
 function applyOp(list,op){const i=list.findIndex(e=>e.id==(op.t=='put'?op.e.id:op.id));if(op.t=='put'){if(i>=0)list[i]=op.e;else list.push(op.e)}else if(i>=0)list.splice(i,1)}
 function ovr(){const o=Object.assign({},DEFAULT_OVR,S.ovr);RETIRED_OVR.forEach(k=>delete o[k]);return o}
 function change(ops){ // ops: [{year,t:'put',e}|{year,t:'del',id}]
@@ -491,13 +516,14 @@ function change(ops){ // ops: [{year,t:'put',e}|{year,t:'del',id}]
 function setOverride(imdb,val){if(!imdb)return;S.ovr[imdb]=val;S.ovrDirty=true;saveCache();scheduleSave()}
 let saveT,saving=false,again=false;
 function scheduleSave(){clearTimeout(saveT);setDot('saving');saveT=setTimeout(saveAll,1500)}
-const hasPending=()=>S.indexDirty||S.ovrDirty||S.wlDirty||Object.values(S.pending).some(a=>a.length);
+const hasPending=()=>S.indexDirty||S.ovrDirty||S.wlDirty||S.qtDirty||Object.values(S.pending).some(a=>a.length);
 async function saveAll(){
  if(!cfg)return;if(saving){again=true;return}saving=true;setDot('saving');
  try{
   for(const y of Object.keys(S.pending)){if(S.pending[y].length)await saveYear(y)}
   if(S.ovrDirty)await saveOvr();
   if(S.wlDirty)await saveWl();
+  if(S.qtDirty)await saveQt();
   if(S.indexDirty)await saveIndex();
   setDot('ok');hideBanner();
  }catch(e){setDot('err',e.message);if(!e.status||e.status>=500||e.status==403)setTimeout(()=>{if(hasPending())saveAll()},20000)}
@@ -527,6 +553,15 @@ async function saveWl(){
  catch(e){if(!e.conflict)throw e;const r=await ghGet('data/watchlist.json');S.wlSha=r?r.sha:null;S.wlSha=await ghPut('data/watchlist.json',body(),S.wlSha,'Screen Log: update watchlist')}
  S.wlDirty=false;
 }
+/* Quotes: data/quotes.json in the private repo, {version:1,items:[{rid,y,text,speaker,title,key,fav}]}.
+   Readwise is the source: the app only imports and displays them. rid = Readwise highlight id (dedupe key);
+   y = capture year (the Readwise "Quotations <year>" collection); key = the title's favKey (IMDb id, or kind+TMDB id). */
+async function saveQt(){
+ const body=()=>({version:1,items:S.qt});
+ try{S.qtSha=await ghPut('data/quotes.json',body(),S.qtSha,'Screen Log: update quotes')}
+ catch(e){if(!e.conflict)throw e;const r=await ghGet('data/quotes.json');S.qtSha=r?r.sha:null;S.qtSha=await ghPut('data/quotes.json',body(),S.qtSha,'Screen Log: update quotes')}
+ S.qtDirty=false;
+}
 async function saveOvr(){
  const full=()=>ovr();
  try{S.ovrSha=await ghPut('data/overrides.json',full(),S.ovrSha,'Screen Log: update overrides')}
@@ -540,6 +575,7 @@ async function syncDown(){
   if(hasPending())await saveAll();
   const [idx,ov,wl]=await Promise.all([ghGet('data/index.json'),ghGet('data/overrides.json'),ghGet('data/watchlist.json')]);
   if(wl&&!S.wlDirty){S.wl=wl.data.items||[];S.wlSha=wl.sha}else if(wl)S.wlSha=wl.sha;
+  const qf=await ghGet('data/quotes.json');if(qf&&!S.qtDirty){S.qt=qf.data.items||[];S.qtSha=qf.sha}else if(qf)S.qtSha=qf.sha;
   if(idx){S.index={version:1,years:[...new Set([...idx.data.years,...(S.indexDirty?S.index.years:[])])].sort()};S.indexSha=idx.sha}
   if(ov){S.ovr=Object.assign({},ov.data,S.ovrDirty?S.ovr:{});S.ovrSha=ov.sha}
   if(RETIRED_OVR.some(k=>k in S.ovr)){RETIRED_OVR.forEach(k=>delete S.ovr[k]);S.ovrDirty=true;setTimeout(scheduleSave,0)}
@@ -603,14 +639,16 @@ async function pool(items,n,fn,onEach){let i=0,done=0;const out=new Array(items.
 let DATA=[];
 const st={year:null,months:new Set(),type:'all',cin:false,nt:false,fav:false,dec:'',genre:'',country:'',cast:'',dir:'',q:''};
 const ICON_STAR='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>';
+const ICON_QUOTE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 7.5c-3 .6-5 2.9-5 6.2V17h4.6v-4.4H7.3c.1-1.7 1.2-2.9 3-3.4zm9 0c-3 .6-5 2.9-5 6.2V17h4.6v-4.4h-2.3c.1-1.7 1.2-2.9 3-3.4z"/></svg>';
 const ICON_PEN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>';
 const ICON_CIN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v3.2a1.8 1.8 0 0 0 0 3.6V17H3v-3.2a1.8 1.8 0 0 0 0-3.6z"/><path d="M15 7.5v9" stroke-dasharray="1.6 1.8"/></svg>';
 let limit=150;
 /* Favourites belong to the title, not the viewing: one starred entry stars every viewing with the same key. */
-const favKey=x=>x.imdb||(x.tmdb?x.kind+x.tmdb:x.id);let FAVK=new Set();const isFav=x=>FAVK.has(favKey(x));
+const favKey=x=>x.imdb||(x.tmdb?x.kind+x.tmdb:x.id);let FAVK=new Set(),QBY={},QENT={};const qOf=x=>QBY[favKey(x)]||[];const isFav=x=>FAVK.has(favKey(x));
 function rebuild(){
  DATA=[];for(const y of Object.keys(S.years))S.years[y].entries.forEach((e,i)=>DATA.push(Object.assign(e,{_y:y,_i:i})));
  FAVK=new Set(DATA.filter(e=>e.fav).map(favKey));
+ QBY={};QENT={};S.qt.forEach(q=>{(QBY[q.key]=QBY[q.key]||[]).push(q)});DATA.forEach(e=>{const k=favKey(e);if(QBY[k]&&(!QENT[k]||e.watched>QENT[k].watched))QENT[k]=e});
  const per={};[...DATA].sort((a,b)=>a._y.localeCompare(b._y)||a.watched.localeCompare(b.watched)||a._i-b._i).forEach(e=>{per[e._y]=(per[e._y]||0)+1;e._n=per[e._y]});
  const years=Object.keys(S.years).filter(y=>S.years[y].entries.length).sort();
  if(st.year===null||(st.year&&!years.includes(st.year))){const cy=String(new Date().getFullYear());st.year=years.includes(cy)?cy:(years[years.length-1]||'')}
@@ -629,7 +667,7 @@ function matches(x,skip){
  const has=(a,v)=>a.some(n=>n.toLowerCase().includes(v.toLowerCase()));
  if(st.cast&&!has(x.cast,st.cast))return false;
  if(st.dir&&!has(x.people,st.dir))return false;
- if(st.q&&!has([x.title,x.originalTitle,...(x.altTitles||[]),...x.cast,...x.people,x.cinema?'cinema':'',isFav(x)?'favourite favorite':'',x.note&&x.note.text].filter(Boolean),st.q))return false;
+ if(st.q&&!has([x.title,x.originalTitle,...(x.altTitles||[]),...x.cast,...x.people,x.cinema?'cinema':'',isFav(x)?'favourite favorite':'',x.note&&x.note.text,...qOf(x).map(q=>q.text)].filter(Boolean),st.q))return false;
  return true;
 }
 function poster(x,size){
@@ -705,6 +743,30 @@ async function addToWl(i,btn){
   wlChange(()=>S.wl.push(w));btn.textContent='✓ Added';toast('Added to watchlist: '+w.title);
  }catch(err){btn.disabled=false;toast("Couldn't add: "+err.message)}
 }
+const QS={y:'',t:'all'};
+function renderQuotes(){
+ const years=[...new Set(S.qt.map(q=>q.y))].sort((a,b)=>b-a);if(QS.y&&!years.includes(+QS.y))QS.y='';
+ const kindOf=q=>QENT[q.key]?QENT[q.key].kind:'';
+ const nq=(st.q||'').toLowerCase();
+ const items=S.qt.filter(q=>(!QS.y||q.y==QS.y)&&(QS.t=='all'||kindOf(q)==QS.t)&&(!nq||[q.text,q.speaker,QENT[q.key]?.title||q.title].join(' ').toLowerCase().includes(nq))).sort((a,b)=>b.y-a.y||b.rid-a.rid);
+ const titles=new Set(items.map(q=>q.key)).size;
+ $('bars').hidden=true;$('flags').hidden=true;$('active').innerHTML=st.q?`<button class="chip" data-x="q">“${esc(st.q)}” ✕</button>`:'';$('fCount').textContent='';
+ $('stats').innerHTML=`<h2>Quotes: ${items.length}${items.length!=S.qt.length?` of ${S.qt.length}`:''}</h2><span class="kvs">from <b>${titles}</b> title${titles==1?'':'s'}</span>`;
+ const chip=(attr,v,l,on)=>`<button class="chip" data-${attr}="${v}" aria-pressed="${on}">${l}</button>`;
+ const bar=`<div class="qtools"><div class="chips">${chip('qy','',"All years",!QS.y)}${years.map(y=>chip('qy',y,y,QS.y==y)).join('')}</div><div class="chips">${chip('qt','all','All',QS.t=='all')}${chip('qt','movie','Films',QS.t=='movie')}${chip('qt','tv','TV',QS.t=='tv')}</div></div>`;
+ if(!S.qt.length){$('out').innerHTML=`<div class="empty"><h3>No quotes yet</h3><p class="kvs">Quotes come from your Readwise Quotations collections. Import a quotes file in Settings.</p></div>`;return}
+ if(!items.length){$('out').innerHTML=bar+'<div class="status">No quotes match.</div>';return}
+ const groups=[];items.forEach(q=>{let g=groups[groups.length-1];if(!g||g.y!=q.y)groups.push(g={y:q.y,a:[]});g.a.push(q)});
+ $('out').innerHTML=bar+groups.map(g=>`<div class="month qy"><h3>${g.y}</h3><span>${g.a.length} quote${g.a.length==1?'':'s'}</span></div><div class="qwall">${g.a.map(q=>{const e=QENT[q.key];return `<article class="qc">${e&&e.poster?`<div class="qstrip" style="background-image:url('${IMG}w780${esc(e.poster)}')"></div>`:'<div class="qstrip" style="background:var(--chip)"></div>'}<div class="qbody"><blockquote>${esc(q.text)}</blockquote><p class="qmeta">${q.speaker?`<span>${esc(q.speaker)}</span> · `:''}<button class="lnk" data-qk="${esc(q.key)}">${esc(e?e.title:q.title)}</button>${e?` · ${e.kind=='tv'?'TV':'Film'}`:''}</p></div></article>`}).join('')}</div>`).join('');
+}
+function importQuotes(data){
+ const list=(data&&data.items)||[];const ok=list.filter(q=>q&&q.rid&&q.text&&q.key&&q.y);
+ if(!ok.length)throw new Error('No quotes found in that file.');
+ let added=0,updated=0;const by=new Map(S.qt.map(q=>[q.rid,q]));
+ ok.forEach(q=>{const it={rid:q.rid,y:+q.y,text:q.text,speaker:q.speaker||'',title:q.title||'',key:q.key,fav:!!q.fav};if(by.has(q.rid)){updated++}else added++;by.set(q.rid,it)});
+ S.qt=[...by.values()];S.qtDirty=true;saveCache();scheduleSave();rebuild();
+ return {added,updated,skipped:list.length-ok.length};
+}
 function render(){
  [...$('fYear').children].forEach(b=>b.setAttribute('aria-pressed',(st.year||'*')==b.dataset.y));
  [...$('fType').children].forEach(b=>b.setAttribute('aria-pressed',st.type==b.dataset.t));
@@ -712,7 +774,9 @@ function render(){
  [...$('fFav').children].forEach(b=>b.setAttribute('aria-pressed',String(st.fav)==String(b.dataset.fv=='1')));
  [...$('fWhere').children].forEach(b=>b.setAttribute('aria-pressed',String(st.cin)==String(b.dataset.cin=='1')));
  [...$('fMonth').children].forEach(b=>b.setAttribute('aria-pressed',st.months.has(+b.dataset.m)));
+ document.body.classList.toggle('qview',pref.view=='quotes');
  if(pref.view=='watch'){renderWatch();return}
+ if(pref.view=='quotes'){renderQuotes();return}
  if(!DATA.length){
   $('stats').innerHTML='';$('bars').innerHTML='';$('flags').hidden=true;$('active').innerHTML='';
   $('out').innerHTML=`<div class="empty"><h3>Your log is empty</h3><p class="kvs">Import your IMDb history to start, or tap <b>+ Log</b> to add something you've just watched.</p><button class="ib primary" id="emptyImport">Import from IMDb</button></div>`;
@@ -748,8 +812,8 @@ function render(){
 }
 const flagText=x=>x.flag=='nomatch'?'no TMDB match for this IMDb ID, so there is no poster or details. Use Find match, keep it as it is, or remove it.':x.flag=='typemismatch'?`IMDb and TMDB disagree on whether this is a film or TV. It's filed as ${x.kind=='tv'?'TV':'a film'}.`:x.flag=='oneep'?`filed as TV but has only ${x.episodes} episode. Your rule says TV needs 2 or more.`:'needs checking.';
 const kindTag=x=>x.kind=='tv'?'TV':'Film';
-const tile=x=>`<button class="tile" data-id="${esc(x.id)}"><div class="post">${poster(x,'w342')}<span class="num">#${x._n}</span><span class="kind ${x.kind=='tv'?'tv':''}">${kindTag(x)}</span>${x.cinema||hasNote(x)||isFav(x)?`<span class="marks">${isFav(x)?`<span class="cin star" title="Favourite">${ICON_STAR}</span>`:''}${hasNote(x)?`<span class="cin" title="Has a note">${ICON_PEN}</span>`:''}${x.cinema?`<span class="cin" title="Seen in cinema">${ICON_CIN}</span>`:''}</span>`:''}</div><div class="tt">${esc(x.title)}</div><div class="ts">${x.season?`Season ${x.season} · `:''}${esc(x.year)}${x.countries[0]?' · '+esc(cname(x.countries[0])):''}</div></button>`;
-const row=x=>`<button class="row" data-id="${esc(x.id)}"><span class="n">${x._n}</span><div class="post">${poster(x,'w154')}</div><div><h4>${esc(x.title)}${isFav(x)?`<span class="icn star" title="Favourite">${ICON_STAR}</span>`:''}${hasNote(x)?`<span class="icn" title="Has a note">${ICON_PEN}</span>`:''}${x.cinema?`<span class="icn" title="Seen in cinema">${ICON_CIN}</span>`:''}${x.season?` <span style="font-weight:500;color:var(--mute)">· Season ${x.season}</span>`:''}</h4><p><span class="pill ${x.kind=='tv'?'tv':''}">${kindTag(x)}</span>${esc(x.year)}${x.genres.length?' · '+esc(x.genres.slice(0,3).join(', ')):''}${x.people.length?' · '+esc(x.people[0]):''}</p>${hasNote(x)?`<p class="snip">${esc(firstLine(x.note.text))}</p>`:''}</div><span class="d">${+x.watched.slice(8)} ${MON[+x.watched.slice(5,7)-1]}${x.dateApprox?' ≈':''}</span></button>`;
+const tile=x=>`<button class="tile" data-id="${esc(x.id)}"><div class="post">${poster(x,'w342')}<span class="num">#${x._n}</span><span class="kind ${x.kind=='tv'?'tv':''}">${kindTag(x)}</span>${x.cinema||hasNote(x)||isFav(x)||qOf(x).length?`<span class="marks">${isFav(x)?`<span class="cin star" title="Favourite">${ICON_STAR}</span>`:''}${qOf(x).length?`<span class="cin qm" title="${qOf(x).length} quote${qOf(x).length>1?'s':''}">${ICON_QUOTE}</span>`:''}${hasNote(x)?`<span class="cin" title="Has a note">${ICON_PEN}</span>`:''}${x.cinema?`<span class="cin" title="Seen in cinema">${ICON_CIN}</span>`:''}</span>`:''}</div><div class="tt">${esc(x.title)}</div><div class="ts">${x.season?`Season ${x.season} · `:''}${esc(x.year)}${x.countries[0]?' · '+esc(cname(x.countries[0])):''}</div></button>`;
+const row=x=>`<button class="row" data-id="${esc(x.id)}"><span class="n">${x._n}</span><div class="post">${poster(x,'w154')}</div><div><h4>${esc(x.title)}${isFav(x)?`<span class="icn star" title="Favourite">${ICON_STAR}</span>`:''}${qOf(x).length?`<span class="icn qm" title="Quotes">${ICON_QUOTE}</span>`:''}${hasNote(x)?`<span class="icn" title="Has a note">${ICON_PEN}</span>`:''}${x.cinema?`<span class="icn" title="Seen in cinema">${ICON_CIN}</span>`:''}${x.season?` <span style="font-weight:500;color:var(--mute)">· Season ${x.season}</span>`:''}</h4><p><span class="pill ${x.kind=='tv'?'tv':''}">${kindTag(x)}</span>${esc(x.year)}${x.genres.length?' · '+esc(x.genres.slice(0,3).join(', ')):''}${x.people.length?' · '+esc(x.people[0]):''}</p>${hasNote(x)?`<p class="snip">${esc(firstLine(x.note.text))}</p>`:''}</div><span class="d">${+x.watched.slice(8)} ${MON[+x.watched.slice(5,7)-1]}${x.dateApprox?' ≈':''}</span></button>`;
 new IntersectionObserver(es=>{if(es[0].isIntersecting&&render.more){limit+=150;render()}},{rootMargin:'800px'}).observe($('more'));
 
 /* ---------- Detail drawer ---------- */
@@ -764,6 +828,7 @@ function openDetail(id){
  <div class="dbody">${x.synopsis?`<p class="syn">${esc(x.synopsis)}</p>`:'<p class="syn kvs">No synopsis on TMDB.</p>'}
  <dl class="kv">${x.people.length?`<dt>${esc(x.peopleLabel)}</dt><dd>${link(x.people,'fd')}</dd>`:''}${x.cast.length?`<dt>Cast</dt><dd>${link(x.cast,'fp')}</dd>`:''}${x.genres.length?`<dt>Genres</dt><dd>${link(x.genres,'fg')}</dd>`:''}${x.countries.length?`<dt>Country</dt><dd><button class="lnk" data-fc="${esc(x.countries[0])}">${esc(cname(x.countries[0]))}</button>${x.countries.length>1?` <span class="kvs">(co-production with ${esc(x.countries.slice(1).map(cname).join(', '))})</span>`:''}</dd>`:''}</dl>
  ${hasNote(x)?`<div class="prose" style="border-left:2px solid var(--line);padding-left:14px;margin:0 0 16px;max-height:9.5em;overflow:hidden">${md(x.note.text)}</div>`:''}
+ ${qOf(x).length?`<section class="qsec"><h4><span class="qic">${ICON_QUOTE}</span>${qOf(x).length==1?'Quote':qOf(x).length+' quotes'}</h4>${[...qOf(x)].sort((a,b)=>b.y-a.y||b.rid-a.rid).map(q=>`<figure class="qd"><blockquote>${esc(q.text)}</blockquote><figcaption>${q.speaker?esc(q.speaker)+' · ':''}captured ${q.y}</figcaption></figure>`).join('')}</section>`:''}
  <div class="dact"><button class="ib" data-wr="${esc(x.id)}"><span class="icn" style="margin:0;color:inherit">${ICON_PEN}</span> ${hasNote(x)?'Edit note':'Write note'}</button><button class="ib" data-act="fav" data-e="${esc(x.id)}" aria-pressed="${isFav(x)}"><span class="icn star" style="margin:0;color:inherit">${ICON_STAR}</span> Favourite</button><button class="ib" data-act="cinema" data-e="${esc(x.id)}" aria-pressed="${!!x.cinema}"><span class="icn" style="margin:0;color:inherit">${ICON_CIN}</span> Seen in cinema</button><button class="ib" id="dEdit">Edit date</button><button class="ib" data-act="move" data-e="${esc(x.id)}">Move to ${x.kind=='tv'?'Films':'TV'}</button><button class="ib" data-act="remove" data-e="${esc(x.id)}">Remove</button>${x.imdb?`<a class="ib" href="https://www.imdb.com/title/${esc(x.imdb)}/" target="_blank" rel="noopener">IMDb ↗</a>`:''}${x.tmdb?`<a class="ib" href="https://www.themoviedb.org/${x.kind}/${x.tmdb}" target="_blank" rel="noopener">TMDB ↗</a>`:''}</div>
  <div class="editdate" id="dEditBox" hidden><input type="date" id="dDate" value="${x.watched}" max="${today()}"><label style="font-size:14px;display:flex;gap:6px;align-items:center"><input type="checkbox" id="dApprox" ${x.dateApprox?'checked':''}> approximate</label><button class="ib primary" id="dSave">Save date</button></div></div>`;
  $('drawer').classList.add('open');$('dscrim').classList.add('on');$('dclose').focus();
@@ -963,7 +1028,7 @@ async function exportWord(ids){
 
 /* ---------- Backup ---------- */
 function download(name,text,type){const b=new Blob([text],{type});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
-function backupJson(){const years={};Object.keys(S.years).sort().forEach(y=>years[y]={year:y,entries:S.years[y].entries.map(clean)});return JSON.stringify({app:'Screen Log',format:1,exported:new Date().toISOString(),index:{version:1,years:Object.keys(years)},overrides:ovr(),years},null,1)}
+function backupJson(){const years={};Object.keys(S.years).sort().forEach(y=>years[y]={year:y,entries:S.years[y].entries.map(clean)});return JSON.stringify({app:'Screen Log',format:1,exported:new Date().toISOString(),index:{version:1,years:Object.keys(years)},overrides:ovr(),watchlist:S.wl,quotes:S.qt,years},null,1)}
 function backupCsv(){
  const cols=['Watched','Watch year','Title','Original title','Type','Season','Release year','Genres','Main country','Other countries','Director / creator','Cast (top 5)','Runtime (mins)','Episodes','Network','Favourite','Cinema','Date approximate','IMDb','TMDB','Note'];
  const q=v=>{v=v==null?'':String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
@@ -1001,7 +1066,7 @@ function openNumbers(){
 }
 
 /* ---------- Settings ---------- */
-function openSettings(){$('setInfo').textContent=`Connected to ${cfg.owner}/${cfg.repo} · ${DATA.length} titles across ${Object.keys(S.years).length} year${Object.keys(S.years).length==1?'':'s'}`;$('uOwner').value=cfg.owner;$('uRepo').value=cfg.repo;['uToken','uTmdb','uPass'].forEach(i=>$(i).value='');$('uErr').textContent='';closeF();$('setbox').classList.add('on')}
+function openSettings(){$('qInfo').textContent=S.qt.length?`${S.qt.length} quotes from ${new Set(S.qt.map(q=>q.key)).size} titles, from your Readwise Quotations collections.`:'Quotes come from your Readwise Quotations collections.';$('setInfo').textContent=`Connected to ${cfg.owner}/${cfg.repo} · ${DATA.length} titles across ${Object.keys(S.years).length} year${Object.keys(S.years).length==1?'':'s'}`;$('uOwner').value=cfg.owner;$('uRepo').value=cfg.repo;['uToken','uTmdb','uPass'].forEach(i=>$(i).value='');$('uErr').textContent='';closeF();$('setbox').classList.add('on')}
 async function checkConn(c){
  const r=await fetch(`${GH}/repos/${encodeURIComponent(c.owner)}/${encodeURIComponent(c.repo)}`,{headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github+json'}});
  if(r.status==401)throw new Error('GitHub rejected the token. Check you copied it in full.');
@@ -1023,7 +1088,7 @@ async function boot(){
    version.json (next to index.html) holds the current build. If it differs from
    BUILD below, the app reloads itself from a fresh URL. Bump BUILD here AND in
    version.json on every deploy. */
-const BUILD='2026-12-13.1';
+const BUILD='2026-12-14.1';
 async function checkUpdate(){
  try{
   const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
@@ -1087,11 +1152,12 @@ $('setForm').onsubmit=async e=>{
 };
 $('lockNow').onclick=()=>{try{sessionStorage.removeItem(K_UNLOCK)}catch(e){}cfg.remember=false;ls.set(K_CFG,cfg);$('setbox').classList.remove('on');show('lock')};
 $('forget').onclick=async()=>{if(hasPending()&&!await ask('Unsaved changes','Some changes have not reached GitHub yet and will be lost. Forget this device anyway?','Forget'))return;if(!hasPending()&&!await ask('Forget this device?','This clears your passcode, token, TMDB key and cached copy from this browser. Your data on GitHub is untouched.','Forget'))return;[K_CFG,K_CACHE].forEach(ls.del);try{sessionStorage.clear()}catch(e){}location.reload()};
+$('qFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const r=importQuotes(JSON.parse(await f.text()));toast(`Quotes imported: ${r.added} new, ${r.updated} refreshed${r.skipped?`, ${r.skipped} skipped`:''}`);$('setbox').classList.remove('on');setView('quotes')}catch(err){toast("Couldn't import quotes: "+err.message)}e.target.value=''};
 $('goImport').onclick=openImport;$('goSync').onclick=()=>{$('setbox').classList.remove('on');syncDown()};
 
 /* ---------- Wiring ---------- */
-function setView(v){pref.view=v;ls.set(K_PREF,pref);$('vTile').setAttribute('aria-pressed',v=='tile');$('vList').setAttribute('aria-pressed',v=='list');$('vNotes').setAttribute('aria-pressed',v=='notes');$('vWatch').setAttribute('aria-pressed',v=='watch');limit=150;render()}
-$('vTile').onclick=()=>setView('tile');$('vWatch').onclick=()=>setView('watch');$('vNotes').onclick=()=>setView('notes');$('vList').onclick=()=>setView('list');
+function setView(v){pref.view=v;ls.set(K_PREF,pref);$('vTile').setAttribute('aria-pressed',v=='tile');$('vList').setAttribute('aria-pressed',v=='list');$('vNotes').setAttribute('aria-pressed',v=='notes');$('vWatch').setAttribute('aria-pressed',v=='watch');$('vQuotes').setAttribute('aria-pressed',v=='quotes');limit=150;render()}
+$('vTile').onclick=()=>setView('tile');$('vWatch').onclick=()=>setView('watch');$('vQuotes').onclick=()=>setView('quotes');$('vNotes').onclick=()=>setView('notes');$('vList').onclick=()=>setView('list');
 const toggleTheme=()=>{const r=document.documentElement;const dark=r.dataset.theme=='dark'||(!r.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches);r.dataset.theme=dark?'light':'dark';pref.theme=r.dataset.theme;ls.set(K_PREF,pref)};
 $('theme').onclick=toggleTheme;$('theme2').onclick=toggleTheme;
 $('openS').onclick=openSettings;$('openS2').onclick=openSettings;
@@ -1130,6 +1196,9 @@ document.addEventListener('click',async e=>{
  if(d.act){act(d.act,d.e);return}
  if(d.add!=null){pick(+d.add,t);return}
  if(d.wadd!=null){addToWl(+d.wadd,t);return}
+ if(d.qy!=null){QS.y=d.qy;render();return}
+ if(d.qt!=null){QS.t=d.qt;render();return}
+ if(d.qk){const e=QENT[d.qk];if(e)openDetail(e.id);return}
  if(d.wl){openWl(d.wl);return}
  if(d.wact){wlAct(d.wact,d.w);return}
  if(d.imp){impAct(d.imp,d.e);return}
