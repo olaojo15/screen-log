@@ -228,7 +228,8 @@ aside{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 90px);ov
 .qc blockquote,.qd blockquote{margin:0;font-family:'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif;font-size:19px;line-height:1.5;color:var(--ink);position:relative;padding-top:30px}
 .qc blockquote::before,.qd blockquote::before{content:'\201C';position:absolute;top:-6px;left:-2px;font-size:58px;line-height:1;color:var(--red);font-family:Georgia,serif}
 .qmeta{margin:12px 0 0;font-size:13px;color:var(--mute)}.qmeta span{color:var(--ink)}
-.qmeta .lnk{font-size:13px;font-weight:600}
+.qmeta .lnk{font-size:13px;font-weight:600;color:inherit;text-decoration:none}
+.qlab{margin:6px 0 0;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
 .month.qy h3{font-family:Archivo;font-weight:800}
 .qsec{margin:0 0 18px;padding:14px 0 2px;border-top:1px solid var(--line)}
 .qsec h4{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:14px}
@@ -423,6 +424,8 @@ const DEFAULT_OVR={
  // Keys are an IMDb ID, or IMDb ID@date for a single viewing (e.g. a later season).
  // {skip:true} leaves one IMDb row out of imports; {season:n} marks a viewing as a specific season.
  'tt26450613@2026-08-16':{season:2}, // A Shop for Killers: June = series, August = Season 2 (Ola, 12 Dec 2026; replaces the earlier skip rule)
+  'tt6157190@2026-01-15':{season:2}, // Dr. Romantic S2 (Ola, 14 Dec 2026: watched before Doctor Slump; date approximate)
+ 'tt6157190@2026-02-01':{season:3}, // Dr. Romantic S3 (same)
   // Main-country hand-fixes (v3.4, 12 Dec 2026): {main:'XX'} sets countries[0].
  tt1615160:{main:'CN'}, // The Foreigner: Ola's call
  tt1121096:{main:'US'}, // Seventh Son: TMDB origin CA,US,GB
@@ -644,11 +647,15 @@ const ICON_PEN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 
 const ICON_CIN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v3.2a1.8 1.8 0 0 0 0 3.6V17H3v-3.2a1.8 1.8 0 0 0 0-3.6z"/><path d="M15 7.5v9" stroke-dasharray="1.6 1.8"/></svg>';
 let limit=150;
 /* Favourites belong to the title, not the viewing: one starred entry stars every viewing with the same key. */
-const favKey=x=>x.imdb||(x.tmdb?x.kind+x.tmdb:x.id);let FAVK=new Set(),QBY={},QENT={};const qOf=x=>QBY[favKey(x)]||[];const isFav=x=>FAVK.has(favKey(x));
+const favKey=x=>x.imdb||(x.tmdb?x.kind+x.tmdb:x.id);let FAVK=new Set(),QBY={},QENT={},QSEAS={},QWL={};
+/* A quote tagged with a season sits on that season's entry; if the log has no entry for that season
+   (one poster for the whole show), it sits on every entry of the title. Untagged quotes sit on every entry. */
+const qOf=x=>{const k=favKey(x),a=QBY[k]||[];return a.filter(q=>!q.season||x.season==q.season||!(QSEAS[k]&&QSEAS[k].has(q.season)))};
+const qEnt=q=>{if(q.season){const e=DATA.filter(d=>favKey(d)==q.key&&d.season==q.season).sort((a,b)=>b.watched.localeCompare(a.watched))[0];if(e)return e}return QENT[q.key]};const isFav=x=>FAVK.has(favKey(x));
 function rebuild(){
  DATA=[];for(const y of Object.keys(S.years))S.years[y].entries.forEach((e,i)=>DATA.push(Object.assign(e,{_y:y,_i:i})));
  FAVK=new Set(DATA.filter(e=>e.fav).map(favKey));
- QBY={};QENT={};S.qt.forEach(q=>{(QBY[q.key]=QBY[q.key]||[]).push(q)});DATA.forEach(e=>{const k=favKey(e);if(QBY[k]&&(!QENT[k]||e.watched>QENT[k].watched))QENT[k]=e});
+ QBY={};QENT={};QSEAS={};QWL={};S.qt.forEach(q=>{(QBY[q.key]=QBY[q.key]||[]).push(q)});S.wl.forEach(w=>{QWL[w.wid]=w});DATA.forEach(e=>{if(e.season){const k=favKey(e);(QSEAS[k]=QSEAS[k]||new Set()).add(e.season)}});DATA.forEach(e=>{const k=favKey(e);if(QBY[k]&&(!QENT[k]||e.watched>QENT[k].watched))QENT[k]=e});
  const per={};[...DATA].sort((a,b)=>a._y.localeCompare(b._y)||a.watched.localeCompare(b.watched)||a._i-b._i).forEach(e=>{per[e._y]=(per[e._y]||0)+1;e._n=per[e._y]});
  const years=Object.keys(S.years).filter(y=>S.years[y].entries.length).sort();
  if(st.year===null||(st.year&&!years.includes(st.year))){const cy=String(new Date().getFullYear());st.year=years.includes(cy)?cy:(years[years.length-1]||'')}
@@ -700,7 +707,7 @@ function matchesW(x){
  if(st.q&&!has([x.title,x.originalTitle,...(x.altTitles||[]),...x.cast,...x.people].filter(Boolean),st.q))return false;
  return true;
 }
-const wtile=x=>`<button class="tile" data-wl="${esc(x.wid)}"><div class="post">${poster(x,'w342')}<span class="kind ${x.kind=='tv'?'tv':''}">${kindTag(x)}</span></div><div class="tt">${esc(x.title)}</div><div class="ts">${esc(x.year)}${x.countries[0]?' · '+esc(cname(x.countries[0])):''}</div></button>`;
+const wtile=x=>`<button class="tile" data-wl="${esc(x.wid)}"><div class="post">${poster(x,'w342')}<span class="kind ${x.kind=='tv'?'tv':''}">${kindTag(x)}</span>${(QBY[x.wid]||[]).length?`<span class="marks"><span class="cin qm" title="Quotes">${ICON_QUOTE}</span></span>`:''}</div><div class="tt">${esc(x.title)}</div><div class="ts">${esc(x.year)}${x.countries[0]?' · '+esc(cname(x.countries[0])):''}</div></button>`;
 function renderWatch(){
  const all=[...S.wl].sort((a,b)=>(b.added||'').localeCompare(a.added||'')),items=all.filter(matchesW);
  const f=items.filter(x=>x.kind=='movie').length;
@@ -721,6 +728,7 @@ function openWl(wid){
  <div class="dtop"><div class="post">${poster(x,'w342')}</div><div><span class="pill ${x.kind=='tv'?'tv':''}">${kindTag(x)}</span><h2 style="margin-top:8px">${esc(x.title)}</h2>${x.originalTitle&&x.originalTitle!=x.title?`<div class="ot">${esc(x.originalTitle)}</div>`:'<div style="height:10px"></div>'}<div class="meta"><span>${esc(x.year)}</span><span>${esc(det)}</span></div><p class="meta" style="margin-top:12px"><span>On your watchlist since ${niceDate(x.added)}${seen.length?` · already logged ${seen.length==1?'once':seen.length+' times'}, last ${niceDate(seen.map(d=>d.watched).sort().pop())}`:''}</span></p></div></div>
  <div class="dbody">${x.synopsis?`<p class="syn">${esc(x.synopsis)}</p>`:'<p class="syn kvs">No synopsis on TMDB.</p>'}
  <dl class="kv">${x.people.length?`<dt>${esc(x.peopleLabel||'')}</dt><dd>${esc(x.people.join(', '))}</dd>`:''}${x.cast.length?`<dt>Cast</dt><dd>${esc(x.cast.slice(0,6).join(', '))}</dd>`:''}${x.genres.length?`<dt>Genres</dt><dd>${esc(x.genres.join(', '))}</dd>`:''}${x.countries.length?`<dt>Country</dt><dd>${esc(cname(x.countries[0]))}</dd>`:''}</dl>
+ ${(QBY[wid]||[]).length?`<section class="qsec"><h4><span class="qic">${ICON_QUOTE}</span>${QBY[wid].length==1?'Quote':QBY[wid].length+' quotes'}</h4>${QBY[wid].map(q=>`<figure class="qd"><blockquote>${esc(q.text)}</blockquote><figcaption>${q.speaker?esc(q.speaker)+' · ':''}captured ${q.y}</figcaption></figure>`).join('')}<p class="hint" style="margin:0">These move with it when you mark it as watched.</p></section>`:''}
  <div class="dact"><button class="ib primary" data-wact="watched" data-w="${esc(wid)}">✓ Mark as watched</button><button class="ib" data-wact="remove" data-w="${esc(wid)}">Remove from watchlist</button>${x.tmdb?`<a class="ib" href="https://www.themoviedb.org/${x.kind}/${x.tmdb}" target="_blank" rel="noopener">TMDB ↗</a>`:''}</div></div>`;
  $('drawer').classList.add('open');$('dscrim').classList.add('on');
 }
@@ -746,9 +754,10 @@ async function addToWl(i,btn){
 const QS={y:'',t:'all'};
 function renderQuotes(){
  const years=[...new Set(S.qt.map(q=>q.y))].sort((a,b)=>b-a);if(QS.y&&!years.includes(+QS.y))QS.y='';
- const kindOf=q=>QENT[q.key]?QENT[q.key].kind:'';
+ const src=q=>{const e=qEnt(q);if(e)return {e,kind:e.kind,title:e.title,poster:e.poster};const w=QWL[q.key];if(w)return {w,kind:w.kind,title:w.title,poster:w.poster,label:'On your watchlist'};const r=q.ref;if(r)return {r,kind:r.kind,title:r.title,poster:r.poster,label:'Watched before Screen Log'};return {kind:'',title:q.title}};
+ const kindOf=q=>src(q).kind;
  const nq=(st.q||'').toLowerCase();
- const items=S.qt.filter(q=>(!QS.y||q.y==QS.y)&&(QS.t=='all'||kindOf(q)==QS.t)&&(!nq||[q.text,q.speaker,QENT[q.key]?.title||q.title].join(' ').toLowerCase().includes(nq))).sort((a,b)=>b.y-a.y||b.rid-a.rid);
+ const items=S.qt.filter(q=>(!QS.y||q.y==QS.y)&&(QS.t=='all'||kindOf(q)==QS.t)&&(!nq||[q.text,q.speaker,src(q).title].join(' ').toLowerCase().includes(nq))).sort((a,b)=>b.y-a.y||b.rid-a.rid);
  const titles=new Set(items.map(q=>q.key)).size;
  $('bars').hidden=true;$('flags').hidden=true;$('active').innerHTML=st.q?`<button class="chip" data-x="q">“${esc(st.q)}” ✕</button>`:'';$('fCount').textContent='';
  $('stats').innerHTML=`<h2>Quotes: ${items.length}${items.length!=S.qt.length?` of ${S.qt.length}`:''}</h2><span class="kvs">from <b>${titles}</b> title${titles==1?'':'s'}</span>`;
@@ -757,13 +766,13 @@ function renderQuotes(){
  if(!S.qt.length){$('out').innerHTML=`<div class="empty"><h3>No quotes yet</h3><p class="kvs">Quotes come from your Readwise Quotations collections. Import a quotes file in Settings.</p></div>`;return}
  if(!items.length){$('out').innerHTML=bar+'<div class="status">No quotes match.</div>';return}
  const groups=[];items.forEach(q=>{let g=groups[groups.length-1];if(!g||g.y!=q.y)groups.push(g={y:q.y,a:[]});g.a.push(q)});
- $('out').innerHTML=bar+groups.map(g=>`<div class="month qy"><h3>${g.y}</h3><span>${g.a.length} quote${g.a.length==1?'':'s'}</span></div><div class="qwall">${g.a.map(q=>{const e=QENT[q.key];return `<article class="qc">${e&&e.poster?`<div class="qstrip" style="background-image:url('${IMG}w780${esc(e.poster)}')"></div>`:'<div class="qstrip" style="background:var(--chip)"></div>'}<div class="qbody"><blockquote>${esc(q.text)}</blockquote><p class="qmeta">${q.speaker?`<span>${esc(q.speaker)}</span> · `:''}<button class="lnk" data-qk="${esc(q.key)}">${esc(e?e.title:q.title)}</button>${e?` · ${e.kind=='tv'?'TV':'Film'}`:''}</p></div></article>`}).join('')}</div>`).join('');
+ $('out').innerHTML=bar+groups.map(g=>`<div class="month qy"><h3>${g.y}</h3><span>${g.a.length} quote${g.a.length==1?'':'s'}</span></div><div class="qwall">${g.a.map(q=>{const o=src(q);const link=o.e?`<button class="lnk" data-qk="${esc(q.key)}" data-qs="${q.season||''}">${esc(o.title)}</button>`:o.w?`<button class="lnk" data-wl="${esc(q.key)}">${esc(o.title)}</button>`:o.r&&o.r.tmdb?`<a class="lnk" href="https://www.themoviedb.org/${o.r.kind}/${o.r.tmdb}" target="_blank" rel="noopener">${esc(o.title)}</a>`:`<span>${esc(o.title)}</span>`;return `<article class="qc">${o.poster?`<div class="qstrip" style="background-image:url('${IMG}w780${esc(o.poster)}')"></div>`:'<div class="qstrip" style="background:var(--chip)"></div>'}<div class="qbody"><blockquote>${esc(q.text)}</blockquote><p class="qmeta">${q.speaker?`<span>${esc(q.speaker)}</span> · `:''}${link}${q.season?` · Season ${q.season}`:''}${o.kind?` · ${o.kind=='tv'?'TV':'Film'}`:''}</p>${o.label?`<p class="qlab">${o.label}</p>`:''}</div></article>`}).join('')}</div>`).join('');
 }
 function importQuotes(data){
  const list=(data&&data.items)||[];const ok=list.filter(q=>q&&q.rid&&q.text&&q.key&&q.y);
  if(!ok.length)throw new Error('No quotes found in that file.');
  let added=0,updated=0;const by=new Map(S.qt.map(q=>[q.rid,q]));
- ok.forEach(q=>{const it={rid:q.rid,y:+q.y,text:q.text,speaker:q.speaker||'',title:q.title||'',key:q.key,fav:!!q.fav};if(by.has(q.rid)){updated++}else added++;by.set(q.rid,it)});
+ ok.forEach(q=>{const it={rid:q.rid,y:+q.y,text:q.text,speaker:q.speaker||'',title:q.title||'',key:q.key,fav:!!q.fav};if(q.season)it.season=+q.season;if(q.ref)it.ref=q.ref;if(by.has(q.rid)){updated++}else added++;by.set(q.rid,it)});
  S.qt=[...by.values()];S.qtDirty=true;saveCache();scheduleSave();rebuild();
  return {added,updated,skipped:list.length-ok.length};
 }
@@ -828,7 +837,7 @@ function openDetail(id){
  <div class="dbody">${x.synopsis?`<p class="syn">${esc(x.synopsis)}</p>`:'<p class="syn kvs">No synopsis on TMDB.</p>'}
  <dl class="kv">${x.people.length?`<dt>${esc(x.peopleLabel)}</dt><dd>${link(x.people,'fd')}</dd>`:''}${x.cast.length?`<dt>Cast</dt><dd>${link(x.cast,'fp')}</dd>`:''}${x.genres.length?`<dt>Genres</dt><dd>${link(x.genres,'fg')}</dd>`:''}${x.countries.length?`<dt>Country</dt><dd><button class="lnk" data-fc="${esc(x.countries[0])}">${esc(cname(x.countries[0]))}</button>${x.countries.length>1?` <span class="kvs">(co-production with ${esc(x.countries.slice(1).map(cname).join(', '))})</span>`:''}</dd>`:''}</dl>
  ${hasNote(x)?`<div class="prose" style="border-left:2px solid var(--line);padding-left:14px;margin:0 0 16px;max-height:9.5em;overflow:hidden">${md(x.note.text)}</div>`:''}
- ${qOf(x).length?`<section class="qsec"><h4><span class="qic">${ICON_QUOTE}</span>${qOf(x).length==1?'Quote':qOf(x).length+' quotes'}</h4>${[...qOf(x)].sort((a,b)=>b.y-a.y||b.rid-a.rid).map(q=>`<figure class="qd"><blockquote>${esc(q.text)}</blockquote><figcaption>${q.speaker?esc(q.speaker)+' · ':''}captured ${q.y}</figcaption></figure>`).join('')}</section>`:''}
+ ${qOf(x).length?`<section class="qsec"><h4><span class="qic">${ICON_QUOTE}</span>${qOf(x).length==1?'Quote':qOf(x).length+' quotes'}</h4>${[...qOf(x)].sort((a,b)=>b.y-a.y||b.rid-a.rid).map(q=>`<figure class="qd"><blockquote>${esc(q.text)}</blockquote><figcaption>${q.speaker?esc(q.speaker)+' · ':''}${q.season?`Season ${q.season} · `:''}captured ${q.y}</figcaption></figure>`).join('')}</section>`:''}
  <div class="dact"><button class="ib" data-wr="${esc(x.id)}"><span class="icn" style="margin:0;color:inherit">${ICON_PEN}</span> ${hasNote(x)?'Edit note':'Write note'}</button><button class="ib" data-act="fav" data-e="${esc(x.id)}" aria-pressed="${isFav(x)}"><span class="icn star" style="margin:0;color:inherit">${ICON_STAR}</span> Favourite</button><button class="ib" data-act="cinema" data-e="${esc(x.id)}" aria-pressed="${!!x.cinema}"><span class="icn" style="margin:0;color:inherit">${ICON_CIN}</span> Seen in cinema</button><button class="ib" id="dEdit">Edit date</button><button class="ib" data-act="move" data-e="${esc(x.id)}">Move to ${x.kind=='tv'?'Films':'TV'}</button><button class="ib" data-act="remove" data-e="${esc(x.id)}">Remove</button>${x.imdb?`<a class="ib" href="https://www.imdb.com/title/${esc(x.imdb)}/" target="_blank" rel="noopener">IMDb ↗</a>`:''}${x.tmdb?`<a class="ib" href="https://www.themoviedb.org/${x.kind}/${x.tmdb}" target="_blank" rel="noopener">TMDB ↗</a>`:''}</div>
  <div class="editdate" id="dEditBox" hidden><input type="date" id="dDate" value="${x.watched}" max="${today()}"><label style="font-size:14px;display:flex;gap:6px;align-items:center"><input type="checkbox" id="dApprox" ${x.dateApprox?'checked':''}> approximate</label><button class="ib primary" id="dSave">Save date</button></div></div>`;
  $('drawer').classList.add('open');$('dscrim').classList.add('on');$('dclose').focus();
@@ -1088,7 +1097,7 @@ async function boot(){
    version.json (next to index.html) holds the current build. If it differs from
    BUILD below, the app reloads itself from a fresh URL. Bump BUILD here AND in
    version.json on every deploy. */
-const BUILD='2026-12-14.1';
+const BUILD='2026-12-14.2';
 async function checkUpdate(){
  try{
   const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
@@ -1198,7 +1207,7 @@ document.addEventListener('click',async e=>{
  if(d.wadd!=null){addToWl(+d.wadd,t);return}
  if(d.qy!=null){QS.y=d.qy;render();return}
  if(d.qt!=null){QS.t=d.qt;render();return}
- if(d.qk){const e=QENT[d.qk];if(e)openDetail(e.id);return}
+ if(d.qk){const e=qEnt({key:d.qk,season:+d.qs||0});if(e)openDetail(e.id);return}
  if(d.wl){openWl(d.wl);return}
  if(d.wact){wlAct(d.wact,d.w);return}
  if(d.imp){impAct(d.imp,d.e);return}
