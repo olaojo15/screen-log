@@ -799,14 +799,30 @@ function renderCast(f){
  const message=f.busy?'Loading credits…':f.error?esc(f.error)+' <button class="ib" data-credits="more">Retry</button>':past?'No viewings found.':'No other released titles found.';
  $('out').innerHTML=tabs+(rows?.length?'<div class="kvs">'+(past?'By year watched':'By release year')+'</div>'+[...groups].map(([y,g])=>fineLine(y,g.length)+'<div class="grid">'+g.map(past?tile:card).join('')+'</div>').join(''):'<p role="status">'+message+'</p>');
 }
+function roleFacts(c,d){
+ const count=(n,label)=>n>0?n+' '+label+(n===1?'':'s'):label[0].toUpperCase()+label.slice(1)+' count unavailable';
+ const minutes=d.runtime;
+ const length=c.kind==='tv'
+  ?count(d.number_of_seasons,'season')+' · '+count(d.number_of_episodes,'episode')
+  :minutes>0?[Math.floor(minutes/60)?Math.floor(minutes/60)+'h':'',minutes%60?minutes%60+'m':''].filter(Boolean).join(' '):'Runtime unavailable';
+ const genres=[...new Set((d.genres||[]).flatMap(g=>GENRE_SPLIT[g.name]||[g.name]).filter(Boolean))];
+ return [length,genres.join(' · ')||'Genre unavailable'];
+}
+async function fillRoleFacts(c,node){
+ try{
+  if(!c.facts)c.facts=roleFacts(c,await tm('/'+c.kind+'/'+c.tmdb));
+  node.textContent=c.facts.join('\n');
+ }catch(err){node.textContent='Couldn’t load details. Reopen the title to retry.'}
+}
 function roleDetail(c){
  if(!c)return;
  const onList=S.wl.some(x=>sameCredit(x,c));
  $('drawer').innerHTML=`<button class="ib close" id="dclose" aria-label="Close">✕</button>
- <div class="dtop"><div class="post">${poster(c,'w342')}</div><div><span class="pill ${c.kind==='tv'?'tv':''}">${kindTag(c)}</span><h2>${esc(c.title)}</h2><div class="meta">${esc(c.year)}</div></div></div>
+ <div class="dtop"><div class="post">${poster(c,'w342')}</div><div><span class="pill ${c.kind==='tv'?'tv':''}">${kindTag(c)}</span><h2>${esc(c.title)}</h2><div class="meta">${esc(c.year)}</div><div class="meta" id="roleFacts" style="white-space:pre-line;line-height:1.55;margin-top:5px" aria-live="polite">Loading details…</div></div></div>
  <div class="dbody"><p><b>${esc(filmography.name)}</b> ${esc(c.roles.join(' / '))}</p><p class="syn">${esc(c.synopsis||'No synopsis on TMDB.')}</p>
  <div class="dact"><button class="ib primary" data-save-role="${esc(creditKey(c))}" ${onList?'disabled':''}>${onList?'✓ On Watchlist':'+ Add to Watchlist'}</button><a class="ib" href="https://www.themoviedb.org/${c.kind}/${Number(c.tmdb)}" target="_blank" rel="noopener">TMDB ↗</a></div></div>`;
  $('drawer').classList.add('open');$('dscrim').classList.add('on');$('drawer').scrollTop=0;$('dclose').focus();
+ fillRoleFacts(c,$('roleFacts'));
 }
 function renderWatch(){
  const all=[...S.wl].sort((a,b)=>(b.added||'').localeCompare(a.added||'')),items=all.filter(matchesW);
@@ -1279,7 +1295,7 @@ async function boot(){
    version.json (next to index.html) holds the current build. If it differs from
    BUILD below, the app reloads itself from a fresh URL. Bump BUILD here AND in
    version.json on every deploy. */
-const BUILD='2026-12-18.4';
+const BUILD='2026-12-18.5';
 async function checkUpdate(){
  try{
   const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
