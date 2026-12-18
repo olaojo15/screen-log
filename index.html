@@ -254,6 +254,60 @@ aside{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 90px);ov
 .wcol textarea::placeholder{color:var(--mute)}
 
 .nb{width:min(820px,100%)}
+/* In numbers */
+#numbox{--sea:var(--teal);padding:clamp(12px,5vh,50px) 10px}
+#numbox .nb{width:min(790px,100%);padding:0 clamp(15px,4vw,32px) 24px;overflow-wrap:anywhere}
+#numbox .mh{position:sticky;top:0;background:var(--card);padding:16px 0;z-index:3;flex-wrap:wrap;margin:0}
+#numbox select{padding:8px 10px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);max-width:100%;font-size:16px}
+#numTitle{margin-right:auto}
+.slLead{background:linear-gradient(128deg,#102f35,#144b4c);color:#fff;border-radius:16px;padding:clamp(16px,3vw,26px);margin-bottom:18px}
+.slLead h3{font:500 clamp(23px,3.7vw,31px)/1.17 Georgia,serif;letter-spacing:-.02em;margin:13px 0 6px}
+.slLead small,.slCap{font:600 11px/1.4 Inter,sans-serif;text-transform:uppercase;letter-spacing:.13em}
+.slLead small,.slLead .slHelp{color:#c2dfda}
+.slLead .slControls{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:14px}
+#numbox .slLead select{background:#173f43;color:white;border-color:#638788;color-scheme:dark;flex:1 1 125px}
+.slPlot{display:flex;gap:4px;overflow:auto;padding:6px 2px;scrollbar-width:thin}
+.slPlot button{flex:1 0 44px;display:grid;grid-template-rows:104px auto;align-items:end;min-height:130px;gap:6px;color:#d0ebe5;border:0;border-radius:6px;background:transparent;font:500 12px Inter,sans-serif;cursor:pointer;padding:0}
+.slPlot button:hover,.slPlot button:focus-visible{background:#ffffff20}
+.slPlot i{display:flex;align-items:end;justify-content:center;height:100%;border-bottom:1px solid #ffffff50}
+.slPlot b{width:65%;background:#85cfc1;border-radius:4px 4px 0 0;min-height:2px;position:relative}
+.slPlot b span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:4px;color:#fff;font-size:11px}
+.slPlot [aria-current=true] b{background:#ffb692}
+.slHelp{font-size:13px;line-height:1.5;color:var(--mute);margin:9px 0}
+.slFacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:12px;margin:10px 0 18px}
+.slFacts>*{text-align:left;background:var(--bg);color:var(--ink);padding:13px;border:none;border-radius:10px;display:flex;flex-direction:column;gap:5px}
+.slFacts b{font:700 clamp(22px,3vw,30px)/1.1 Archivo,sans-serif;letter-spacing:-.03em}
+.slFacts span{font-size:13px;color:var(--mute)}
+.slFacts button b,.slItem strong{color:var(--sea)}
+.slGroup{border-top:1px solid var(--line)}
+.slGroup summary{list-style:none;display:grid;grid-template-columns:26px 1fr 22px;align-items:center;gap:10px;padding:17px 0;cursor:pointer}
+.slGroup summary::-webkit-details-marker{display:none}
+.slGroup summary:after{content:'+';font-size:23px;color:var(--mute)}
+.slGroup[open] summary:after{content:'−'}
+.slGroup summary b{font:700 18px Archivo,sans-serif;display:block}
+.slGroup summary small{display:block;font-size:13px;color:var(--mute);margin-top:3px}
+.slCap{color:var(--sea)}
+.slGroup h4{font-size:15px;margin:18px 0 6px}
+.slCols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:0 26px;margin-bottom:16px}
+.slItem{background:none;border:none;color:inherit;padding:8px 0;text-align:left;width:100%;display:flex;gap:10px;align-items:center;min-height:44px;font-size:14px}
+.slItem span{flex:1}.slItem strong{font:600 13px Inter,sans-serif;text-align:right}
+.slItem i{position:relative;display:block;background:var(--chip);height:5px;border-radius:6px;margin-top:5px}
+.slItem i:before{content:'';position:absolute;inset:0 auto 0 0;width:var(--pct);background:var(--sea);border-radius:6px}
+.slItem img{width:36px;height:53px;border-radius:4px;object-fit:cover}
+#numbox button{cursor:pointer;touch-action:manipulation}
+.slItem:hover,.slFacts button:hover{background:var(--chip)}
+.slItem small{display:block;color:var(--mute);font-size:12px}
+.slQuote{font:19px/1.5 Georgia,serif;white-space:pre-wrap;border-left:3px solid var(--sea);padding-left:16px;margin:20px 0 6px}
+.slSub{padding-bottom:14px}
+@media(max-width:530px){.slFacts{grid-template-columns:repeat(2,1fr);gap:8px}.slPlot button{flex-basis:44px}#numbox .mh{gap:6px}#numTitle{font-size:18px}#numbox .mh select{max-width:103px}#numbox .mh .ib{padding:0 9px}}
+
+#numbox .slGroup summary:focus-visible{outline-offset:-2px}
+#numbox .slPlot button:focus-visible{outline:2px solid white;outline-offset:-2px}
+.slLead .slPlot{scroll-snap-type:x proximity}.slPlot button{scroll-snap-align:start}
+.slGroup summary:hover b{color:var(--sea)}
+.slGroup[open] .slCap{color:var(--red)}
+@media(max-width:380px){#numbox .mh{flex-wrap:wrap}#numTitle{flex:1 0 100%}#numbox .mh select{margin-right:auto}}
+
 .big{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:18px 14px;margin:6px 0 22px}
 .big div,.big .figb{border-top:2px solid var(--ink);padding-top:8px}
 .figb{background:none;border:0;border-top:2px solid #f5c518 !important;text-align:left;color:var(--ink);cursor:pointer;font:inherit;padding:8px 0 0}
@@ -393,8 +447,8 @@ aside{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 90px);ov
 
 <div class="modal" id="numbox" role="dialog" aria-modal="true" aria-labelledby="numTitle">
  <div class="mb nb">
-  <div class="mh"><h2 id="numTitle">In numbers</h2><button class="ib" data-close="numbox">Close</button></div>
-  <div id="numBody"></div>
+  <div class="mh"><h2 id="numTitle">In numbers</h2><select id="slYear" aria-label="Viewing year"></select><button class="ib" data-close="numbox">Close</button></div>
+  <div id="numBody"></div><div id="slDetail" hidden></div>
  </div>
 </div>
 
@@ -725,7 +779,7 @@ async function wlAct(kind,wid){
   wlChange(()=>{S.wl=S.wl.map(z=>z.wid==wid?w:z)});openWl(wid);toast(n?`Watchlist: Season ${n}`:'Watchlist: whole show')}catch(err){toast("Couldn't change the season: "+err.message)}return}
  if(kind=='remove'){wlChange(()=>{S.wl=S.wl.filter(w=>w.wid!=wid)});closeDetail();toast('Removed from watchlist',()=>wlChange(()=>S.wl.push(x)));return}
  if(kind=='watched'){
-  const d=today(),y=d.slice(0,4);const e={...x,watched:d,dateApprox:false,source:'app'};delete e.wid;delete e.added;
+  const d=today(),y=d.slice(0,4);const e={...x,watched:d,dateApprox:false,source:'app'};delete e.wid;if(x.added)e.watchlistAdded=x.added;delete e.added;
   e.id=`e_${y}_${e.imdb||('tmdb'+e.kind[0]+e.tmdb)}`;if((S.years[y]?.entries||[]).some(z=>z.id==e.id))e.id+='_'+d;
   if(x.season)rememberSeason(e.imdb,d,x.season);
   S.wl=S.wl.filter(w=>w.wid!=wid);S.wlDirty=true;
@@ -882,7 +936,7 @@ async function pick(i,btn){
   if(logMode.mode=='find'){
    const x=logMode.entry;
    const e=await buildEntry({tmdb:[r.media_type,r.id],watched:x.watched,watchYear:x._y,source:x.source,dateApprox:x.dateApprox});
-   e.imdb=x.imdb||e.imdb;e.id=x.id;delete e.flag;
+   e.imdb=x.imdb||e.imdb;e.id=x.id;if(x.watchlistAdded)e.watchlistAdded=x.watchlistAdded;delete e.flag;
    change([{year:x._y,t:'put',e}]);if(x.imdb)setOverride(x.imdb,{tmdb:[r.media_type,r.id]});
    $('logbox').classList.remove('on');toast('Matched: '+e.title);if(openId)openDetail(x.id);return;
   }
@@ -893,10 +947,11 @@ async function pick(i,btn){
   const dup=(S.years[y]?.entries||[]).find(z=>z.id==e.id||(z.tmdb==e.tmdb&&z.kind==e.kind));
   if(dup&&!await ask('Already logged this year',`“${e.title}” is already logged on ${niceDate(dup.watched)}. Log it again anyway?`,'Log again')){btn.disabled=false;return}
   if(dup)e.id+='_'+Date.now().toString(36);
+  const wi=S.wl.findIndex(w=>w.wid==wlKey(e)),listed=S.wl[wi];if(listed?.added)e.watchlistAdded=listed.added;
   change([{year:y,t:'put',e}]);
-  const wi=S.wl.findIndex(w=>w.wid==wlKey(e));if(wi>=0){S.wl.splice(wi,1);S.wlDirty=true;saveCache()}
+  if(wi>=0){S.wl.splice(wi,1);S.wlDirty=true;saveCache()}
   $('logbox').classList.remove('on');st.year=y;st.months.clear();render();
-  toast('Logged: '+e.title+(wi>=0?' (and taken off your watchlist)':''),()=>{change([{year:y,t:'del',id:e.id}]);toast('Undone')});
+  toast('Logged: '+e.title+(wi>=0?' (and taken off your watchlist)':''),()=>{change([{year:y,t:'del',id:e.id}]);if(listed&&!S.wl.some(w=>w.wid===listed.wid))wlChange(()=>S.wl.push(listed));toast('Undone')});
  }catch(err){btn.disabled=false;toast("Couldn't log that: "+err.message)}
 }
 
@@ -1046,31 +1101,185 @@ $('bkJson').onclick=()=>{download(`Screen Log backup ${today()}.json`,backupJson
 $('bkCsv').onclick=()=>{download(`Screen Log ${today()}.csv`,backupCsv(),'text/csv;charset=utf-8');toast('Spreadsheet downloaded')};
 
 /* ---------- Year in numbers ---------- */
-function openNumbers(){
- const scope=DATA.filter(x=>!st.year||x._y==st.year),label=st.year||'All years';
- const films=scope.filter(x=>x.kind=='movie'),tv=scope.length-films.length,cin=scope.filter(x=>x.cinema).length;
- const hours=Math.round(films.reduce((a,x)=>a+(x.runtime||0),0)/60);
- const uniq=[...new Map(scope.map(x=>[favKey(x),x])).values()]; // one per title, so rewatches and seasons count once in the rankings
- const top=(f,n=6)=>{const m={};uniq.forEach(x=>f(x).forEach(v=>{if(v)m[v]=(m[v]||0)+1}));return Object.entries(m).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,n)};
- const months=st.year?MONL.map((m,i)=>[m,scope.filter(x=>+x.watched.slice(5,7)-1==i).length]).sort((a,b)=>b[1]-a[1])[0]:null;
- const years=!st.year?Object.entries(scope.reduce((m,x)=>(m[x._y]=(m[x._y]||0)+1,m),{})).sort((a,b)=>b[1]-a[1])[0]:null;
- const fig=(v,l)=>`<div><b>${v}</b><span>${l}</span></div>`;
- const favN=new Set(scope.filter(isFav).map(favKey)).size;
- const list=(title,arr,key,fmt=v=>v)=>{if(!arr.length)return '';const max=arr[0][1];return `<section><h3>${title}</h3>${arr.map(([v,c])=>`<div class="rk"><button data-nf="${key}|${esc(v)}">${esc(fmt(v))}</button><em>${c}</em><i><u style="width:${Math.round(c/max*100)}%"></u></i></div>`).join('')}</section>`};
- const fy=films.map(x=>+String(x.year||'').slice(0,4)).filter(y=>y>1800);
- let decs='';
- if(fy.length){
-  const dm={};fy.forEach(y=>{const d=Math.floor(y/10)*10;dm[d]=(dm[d]||0)+1});
-  const lo=Math.min(...Object.keys(dm).map(Number)),hi=Math.max(...Object.keys(dm).map(Number)),mx=Math.max(...Object.values(dm));
-  const rows=[];for(let d=hi;d>=lo;d-=10){const c=dm[d]||0,pc=Math.round(c/fy.length*100);rows.push(`<div class="rk">${c?`<button data-dec="${d}">${d}s</button>`:`<span class="rk0">${d}s</span>`}<em>${c} ${c==1?'film':'films'}${c?` · ${pc}%`:''}</em><i><u style="width:${Math.round(c/mx*100)}%"></u></i></div>`)}
-  decs=`<section class="decs"><h3>Films by decade of release</h3>${rows.join('')}<p class="hint">Tap a decade to see the films${st.year?' you watched in '+st.year:''}.${fy.length<films.length?` ${films.length-fy.length} film${films.length-fy.length==1?' has':'s have'} no release year.`:''}</p></section>`;
- }
- $('numTitle').textContent=`${label} in numbers`;
- $('numBody').innerHTML=`<div class="big">${fig(scope.length,'titles')}${fig(films.length,'films')}${fig(tv,'TV shows')}${fig(cin,'at the cinema')}<button class="figb" data-favn="1"${favN?'':' disabled'}><b>${favN}</b><span>★ ${favN==1?'favourite':'favourites'}${favN?' · tap to see':''}</span></button>${fig(scope.filter(hasNote).length,'notes written')}${fig(hours.toLocaleString('en-GB'),'hours of film')}${months&&months[1]?fig(months[0],`busiest month · ${months[1]} titles`):''}${years?fig(years[0],`busiest year · ${years[1]} titles`):''}</div>
- <div class="ranks">${list('Most-watched cast',top(x=>x.cast),'fp')}${list('Directors and creators',top(x=>x.people),'fd')}${list('Genres',top(x=>x.genres),'fg')}${list('Countries',top(x=>x.countries.slice(0,1)),'fc',cname)}${decs}</div>
- <p class="hint" style="margin-top:18px">Based on ${scope.length} ${scope.length==1?'title':'titles'}${st.year?' in '+st.year:' across all years'}. In the rankings each title counts once, however many times you watched it. Cast counts use each title's top-billed cast. Tap a name to see every title with them.</p>`;
- $('numbox').classList.add('on');
+
+let numYear='',numDimension='Country',numValue='',numLinks=[],numScroll=0,numFocus=null;
+const slUnique=xs=>[...new Map(xs.map(x=>[favKey(x),x])).values()];
+const slPct=(a,b)=>b?Math.round(a*100/b)+'%':'—';
+const slMedian=ns=>{const a=[...ns].sort((x,y)=>x-y);return a.length?(a[Math.floor((a.length-1)/2)]+a[Math.floor(a.length/2)])/2:'—'};
+const slDay=s=>Date.parse(s+'T00:00:00Z')/86400000;
+const slHelp=t=>`<p class="slHelp">${esc(t)}</p>`;
+const slLink=(label,items,type='entries')=>{numLinks.push({label,items,type});return `data-sl="${numLinks.length-1}"`};
+const slPoster=x=>x?.poster?`<img alt="" loading="lazy" src="${IMG}w92${esc(x.poster)}">`:'';
+function slGroup(n,title,sub,body){return `<details name="slInsight" class="slGroup"><summary><span class="slCap">0${n}</span><span><b>${title}</b><small>${esc(sub)}</small></span></summary><div class="slSub">${body}</div></details>`}
+function slFacts(...rows){
+ return `<div class="slFacts">${rows.map(([v,l,a,kind])=>{
+  const tag=a?.length?'button':'div';
+  return `<${tag} ${a?.length?slLink(l,a,kind):''}><b>${esc(v)}</b><span>${esc(l)}</span></${tag}>`
+ }).join('')}</div>`;
 }
+function slGroups(xs,values){
+ const map=new Map();
+ for(const x of xs)for(const k of new Set(values(x).filter(Boolean))){if(!map.has(k))map.set(k,[]);map.get(k).push(x)}
+ return [...map].sort((a,b)=>b[1].length-a[1].length||String(a[0]).localeCompare(String(b[0])));
+}
+const slRow=(label,value,items,fraction,kind,poster)=>`<button class="slItem" ${slLink(label,items,kind)}>${slPoster(poster)}<span>${esc(label)}${fraction!=null?`<i style="--pct:${100*fraction}%"></i>`:''}</span><strong>${esc(value)}</strong></button>`;
+function slRank(title,groups,kind,limit=6){
+ return groups.length?`<section><h4>${esc(title)}</h4>${groups.slice(0,limit).map(([k,a])=>slRow(k,a.length,a,a.length/Math.max(...groups.map(g=>g[1].length)),kind)).join('')}</section>`:'';
+}
+const slOptions=(keys,sel,fmt=k=>k)=>keys.map(k=>`<option value="${esc(k)}" ${k===sel?'selected':''}>${esc(fmt(k))}</option>`).join('');
+function slTrend(){
+ const groups=slGroups(DATA,x=>[x._y]).sort((a,b)=>a[0].localeCompare(b[0]));
+ if(!groups.length)return '';
+ const values=numDimension==='Genre'?x=>x.genres:x=>x.countries.slice(0,1);
+ const fmt=numDimension==='Country'?cname:k=>k;
+ const keys=slGroups(slUnique(DATA),values).map(([k])=>k);
+ if(!keys.length)return '';
+ if(!keys.includes(numValue))numValue=slGroups(slUnique(DATA.filter(x=>!numYear||x._y===numYear)),values)[0]?.[0]||keys[0];
+ const rows=groups.map(([y,entries])=>{const all=slUnique(entries),hits=all.filter(x=>values(x).includes(numValue));return {y,hits,total:all.length,p:slPct(hits.length,all.length)}});
+ const i=numYear&&rows.some(r=>r.y===numYear)?rows.findIndex(r=>r.y===numYear):rows.length-1;
+ const now=rows[i]||rows.at(-1),past=rows[Math.max(0,i-2)];
+ const delta=Math.round(now.hits.length*100/now.total)-Math.round(past.hits.length*100/past.total);
+ const comparison=now===past?'First year in this log.':delta===0?'The same share as '+past.y+' after rounding.':Math.abs(delta)+' percentage point'+(Math.abs(delta)===1?'':'s')+(delta>0?' higher':' lower')+' than in '+past.y+'.';
+ const yearLabel=now.y===String(new Date().getFullYear())?now.y+' so far':now.y;
+ return `<div class="slLead"><small>How your viewing has changed</small>
+ <h3>${esc(fmt(numValue))} · ${now.hits.length} of ${now.total} titles in ${yearLabel}</h3>
+ <p class="slHelp">${now===past?`${now.p} of distinct titles.`:`${now.p} of distinct titles. ${comparison}`} Each title counts once per year.</p>
+ <div class="slControls"><select id="slDim" aria-label="Compare by">${slOptions(['Country','Genre'],numDimension)}</select><select id="slValue" aria-label="Choose ${numDimension.toLowerCase()}">${slOptions(keys.sort((a,b)=>fmt(a).localeCompare(fmt(b))),numValue,fmt)}</select></div>
+ <div class="slPlot">${rows.map(r=>`<button aria-current="${r===now}" aria-label="${esc(r.y+' · '+r.p+' · '+r.hits.length+' of '+r.total+' titles')}" ${slLink(`${fmt(numValue)} · ${r.y} · ${r.hits.length} of ${r.total}`,r.hits)}><i><b style="height:${82*r.hits.length/r.total}%"><span>${r.p}</span></b></i>${r.y}</button>`).join('')}</div>
+ <p class="slHelp">Tap a year to see the titles. ${numDimension==='Country'?'Main production country only.':'A title can have several genres.'}</p></div>`;
+}
+function slPeople(xs,prev,values,label){
+ const seen=new Set(prev.flatMap(values)),groups=slGroups(xs,values),first=groups.filter(([k])=>!seen.has(k)),back=groups.filter(([k])=>seen.has(k));
+ const panels=[[first,'new in the log'],[back,'seen before']];
+ return `<section><h4>${label}</h4>${numYear?panels.map(([a,l])=>slRow(l,`${a.length} · ${slPct(a.length,groups.length)}`,a,groups.length?a.length/groups.length:0,'people')).join(''):''}${slRank('Most watched',groups)}</section>`;
+}
+function slFav(xs,dims){
+ const ranks=dims.map(([name,fn])=>{
+ const list=slGroups(xs,fn).filter(([,a])=>a.length>=5).map(([k,a])=>({k,a,f:a.filter(isFav)})).filter(r=>r.f.length).sort((a,b)=>b.f.length/b.a.length-a.f.length/a.a.length||b.f.length-a.f.length);
+ return list.length?`<section><h4>${name}</h4>${list.slice(0,5).map(({k,a,f})=>slRow(k,`${f.length}/${a.length} · ${slPct(f.length,a.length)}`,a,f.length/a.length)).join('')}</section>`:'';
+ }).join('');
+ return ranks?slHelp('At least five distinct titles and one favourite per group. Tap to see every title behind a rate. Stars apply across all years.')+`<div class="slCols">${ranks}</div>`:slHelp('Star titles you love. A group appears here once you’ve logged five different titles in it and starred at least one.');
+}
+function slQuotes(scope,uniq){
+ const byId=new Map();
+ for(const x of scope)for(const q of qOf(x))if(!byId.has(q.rid))byId.set(q.rid,{q,x});
+ const pairs=[...byId.values()],titles=slGroups(pairs,z=>[z.q.key]),quoted=new Set(titles.map(([k])=>k)),favs=uniq.filter(isFav),fq=favs.filter(x=>quoted.has(favKey(x)));
+ if(!pairs.length)return slHelp('No saved quotations match these viewings yet.');
+ const speakers=pairs.filter(z=>z.q.speaker?.trim());
+ return slFacts([pairs.length,'saved quotations',pairs,'quotes'],[slPct(titles.length,uniq.length),`${titles.length} of ${uniq.length} titles quoted`,uniq.filter(x=>quoted.has(favKey(x)))],[fq.length,`of ${favs.length} favourites quoted`,fq])+
+ slHelp('Quotes linked to titles watched in this period, regardless of capture year. Each quotation counts once. Genres can overlap.')+
+ `<h4>Most quoted titles</h4>`+titles.slice(0,6).map(([,a])=>slRow(a[0].x.title,a.length,a,null,'quotes',a[0].x)).join('')+
+ `<div class="slCols">${slRank('Genres',slGroups(pairs,z=>z.x.genres),'quotes')}${slRank('Countries',slGroups(pairs,z=>z.x.countries.slice(0,1).map(cname)),'quotes')}${slRank('Named speakers',slGroups(speakers,z=>[z.q.speaker.trim()]),'quotes')}</div>`+slHelp(`${speakers.length} of ${pairs.length} quotations name a speaker. Names are shown as captured, without guessing the actor.`);
+}
+
+
+function slRhythm(scope){
+ const exact=scope.filter(x=>!x.dateApprox).sort((a,b)=>a.watched.localeCompare(b.watched));
+ const dates=slGroups(scope,x=>[x.watched.slice(0,7)]),days=slGroups(exact,x=>[['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][new Date(x.watched+'T00:00:00Z').getUTCDay()]]);
+ if(!dates.length)return '';
+ let gap=0,ends=[];
+ exact.slice(1).forEach((x,i)=>{const d=slDay(x.watched)-slDay(exact[i].watched);if(d>gap){gap=d;ends=[exact[i],x]}});
+ const yrs=[...new Set(scope.map(x=>x._y))].sort(),months=yrs.flatMap(y=>MON.map((m,i)=>[`${y}-${String(i+1).padStart(2,'0')}`,m])).filter(([m])=>m<=today().slice(0,7));
+ const byMonth=new Map(dates),mix=months.map(([k,m])=>{const a=byMonth.get(k)||[],f=a.filter(x=>x.kind==='movie').length;return {k,m,a,f,t:a.length-f}});
+ if(!mix.length)return '';
+ const sorted=[...mix].sort((a,b)=>b.a.length-a.a.length),high=sorted[0],low=sorted.at(-1);
+ const stamp=x=>x.m+' '+x.k.slice(0,4);
+ const peaks=(x,l)=>{const a=sorted.filter(z=>z.a.length===x.a.length);return [a.length>1?a.length+' months':stamp(x),l+' · '+x.a.length,a.flatMap(z=>z.a)]};
+ return slFacts(peaks(high,'busiest'),peaks(low,'quietest'),[(scope.length/months.length).toFixed(1),'logs per month'],[gap?gap+' days':'—','longest gap',ends],[mix.filter(x=>x.f>x.t).length,'film-led months',mix.filter(x=>x.f>x.t).flatMap(x=>x.a)],[mix.filter(x=>x.t>x.f).length,'TV-led months',mix.filter(x=>x.t>x.f).flatMap(x=>x.a)])+
+ slHelp('Months include zero logs and the current month to date. A log can represent a whole season. Gap and weekday calculations exclude approximate dates.')+
+ slRank('Logs by weekday',days,'entries',7)+
+ (numYear?`<h4>Films and TV by month</h4>`+mix.map(x=>slRow(x.m,`${x.f} films · ${x.t} TV`,x.a,x.a.length/Math.max(1,high.a.length))).join(''):'');
+}
+function slQueue(){
+ const inYear=x=>!numYear||x.slice(0,4)===numYear;
+ const waiting=S.wl.filter(x=>x.added&&inYear(x.added)).sort((a,b)=>a.added.localeCompare(b.added));
+ const seen=DATA.filter(x=>x.watchlistAdded&&inYear(x.watchlistAdded));
+ const delay=x=>slDay(x.watched)-slDay(x.watchlistAdded);
+ const timed=seen.filter(x=>!x.dateApprox&&delay(x)>=0),quick=timed.filter(x=>delay(x)<=7);
+ const old=waiting.filter(x=>{const d=new Date(x.added+'T00:00:00Z');d.setUTCFullYear(d.getUTCFullYear()+1);return d.getTime()/86400000<slDay(today())});
+ const count=waiting.length+seen.length;
+ return slHelp('By year added. The share watched covers only entries still waiting or logged with an added date. Removed items and older completions are missing.')+
+ slFacts([count,'recorded additions'],[slPct(seen.length,count),`${seen.length} of ${count} watched`,seen],[waiting.length,'still waiting',waiting,'waiting'],[old.length,'waiting over a year',old,'waiting'],[timed.length?slMedian(timed.map(delay))+' days':'—','median wait to watch',timed],[quick.length,'watched within a week',quick])+
+ (waiting.length?'<h4>Longest waiting</h4>'+waiting.slice(0,3).map(x=>slRow(x.title,niceDate(x.added),[x],null,'waiting',x)).join(''):'')+
+ slHelp('Wait times use confirmed dates only. Tracking begins with this update.');
+}
+function drawNumbers(){
+ numLinks=[];
+ const scope=DATA.filter(x=>!numYear||x._y===numYear),prev=DATA.filter(x=>x._y<numYear);
+ const u=slUnique(scope),films=scope.filter(x=>x.kind==='movie'),tv=scope.filter(x=>x.kind==='tv'),stars=u.filter(isFav),notes=scope.filter(hasNote),cin=scope.filter(x=>x.cinema);
+ const country=x=>x.countries.slice(0,1).map(cname),genre=x=>x.genres,cast=x=>x.cast,crew=x=>x.people;
+ const older=new Set(prev.flatMap(country)),countries=slGroups(u,country),fresh=countries.filter(([k])=>!older.has(k));
+ const languages=slGroups(u,x=>[x.language]),people=slGroups(u,crew),seen=new Set(prev.flatMap(crew));
+ const first=people.filter(([k])=>!seen.has(k));
+ const age=x=>+x._y-Number(String(x.year).slice(0,4)),dated=films.filter(x=>+String(x.year).slice(0,4)>1800&&age(x)>=0).sort((a,b)=>age(b)-age(a));
+ const decades=slGroups(dated,x=>[String(x.year).slice(0,3)+'0s']).sort(([a],[b])=>b.localeCompare(a));
+ const ageBand=(l,fn)=>{const a=dated.filter(x=>fn(age(x)));return [a.length,l,a]};
+ const ys=[...new Set([...DATA.map(x=>x._y),...S.wl.map(x=>x.added?.slice(0,4)).filter(Boolean)])].sort().reverse();
+ const quoteCount=new Set(scope.flatMap(qOf).map(q=>q.rid)).size;
+ const dims=[['Genres',genre],['Countries',country],['Cast',cast],['Directors and creators',crew]];
+ const peak=slGroups(scope,x=>[numYear?MONL[+x.watched.slice(5,7)-1]:x._y])[0];
+ const earlier=new Set(prev.map(favKey)),returning=u.filter(x=>earlier.has(favKey(x)));
+ const history=DATA.filter(x=>x.watchlistAdded&&(!numYear||x.watchlistAdded.startsWith(numYear)));
+ const waiting=S.wl.filter(x=>!numYear||x.added?.startsWith(numYear));
+ const hours=Math.round(films.reduce((n,x)=>n+(x.runtime||0),0)/60);
+ $('slYear').innerHTML=slOptions(['',...ys],numYear,k=>k||'All years');
+ $('numBody').innerHTML=`<div id="slTrend">${slTrend()}</div>`+
+ slFacts([scope.length,'viewings',scope],[u.length,'distinct titles',u],[films.length,'films',films],[tv.length,'TV entries',tv])+
+ slGroup(1,'What you watched',`${hours.toLocaleString('en-GB')} hours of film · ${cin.length} at the cinema`,
+ slFacts([hours,'film hours'],[cin.length,'at the cinema',cin],[notes.length,'entries with notes',notes],...(numYear?[[returning.length,'titles logged in earlier years',returning]]:[]))+
+ `<div class="slCols">${slRank('Genres',slGroups(u,genre))}${slRank('Films by release decade',decades.map(([k,a])=>[k+' · '+slPct(a.length,dated.length),a]),'entries',99)}</div>`+
+ (dated.length?'<h4>How old were the films?</h4>'+slFacts([slMedian(dated.map(age)),'median age in years'],ageBand('release year',n=>n===0),ageBand('1–9 years old',n=>n>=1&&n<10),ageBand('10+ years old',n=>n>=10))+slRow('Oldest at viewing · '+dated[0].title,age(dated[0])+' years',dated.filter(x=>age(x)===age(dated[0])),null,'entries',dated[0])+slHelp(`Based on ${dated.length} of ${films.length} film viewings with a valid release year.`):''))+
+ slGroup(2,'Your cultural footprint',`${countries.length} main countries · ${languages.length} original languages`,
+ (numYear?slHelp(fresh.length?'New in your log this year · '+fresh.map(([k])=>k).join(', '):'No new main countries this year.'):'')+
+ `<div class="slCols"><section><h4>Countries · first year logged</h4>${countries.map(([k,a])=>slRow(k+' · '+DATA.filter(x=>country(x)[0]===k).map(x=>x._y).sort()[0],a.length,a,a.length/u.length)).join('')}</section>`+
+ slRank('Original languages',languages.map(([k,a])=>{try{return [new Intl.DisplayNames(['en-GB'],{type:'language'}).of(k),a]}catch{return [k,a]}}),'entries',99)+'</div>')+
+ slGroup(3,'Familiar faces and discoveries',numYear?`${first.length} of ${people.length} directors and creators new in your log`:`${people.length} directors and creators across all years`,
+ slHelp(numYear?'New means a name first appears in your saved credits this year.':'Select a year to compare new and returning names.')+
+ `<div class="slCols">${slPeople(u,prev,crew,'Directors and creators')}${slPeople(u,prev,cast,'Cast')}</div>`)+
+ slGroup(4,'What stayed with you',`${quoteCount} saved quotations · ${notes.length} entries with notes`,slQuotes(scope,u))+
+ slGroup(5,'Your favourites',stars.length?`${stars.length} of ${u.length} titles · ${slPct(stars.length,u.length)}`:'Where your favourites cluster',slFacts([stars.length,'starred titles',stars])+slFav(u,dims))+
+ slGroup(6,'Your viewing rhythm',peak?`${peak[0]} was busiest · ${peak[1].length} logs`:'No logs yet',slRhythm(scope))+
+ slGroup(7,'From watchlist to watched',`${waiting.length} still waiting · ${history.length} tracked as watched`,slQueue())+
+ slHelp('Rankings count each title once, including across multiple seasons. Viewing totals count every log. Tap a figure or bar to see its titles.');
+ positionPlot();
+}
+function positionPlot(){
+ const active=$('slTrend')?.querySelector('[aria-current="true"]');
+ if(active){const p=active.parentElement;p.scrollLeft=active.getBoundingClientRect().left-p.getBoundingClientRect().left+p.scrollLeft-p.clientWidth/2+active.clientWidth/2}
+}
+function openNumbers(){
+ numYear=st.year||'';numValue='';numDimension='Country';
+ $('numbox').classList.add('on');$('numbox').scrollTop=0;
+ $('slDetail').hidden=true;$('numBody').hidden=false;$('slYear').hidden=false;drawNumbers();$('slYear').focus({preventScroll:true});
+}
+function slShow(index,button){
+ const link=numLinks[index];if(!link)return;
+ const {items,type,label}=link;
+ numScroll=$('numbox').scrollTop;numFocus=button;
+ const entry=x=>`<button class="slItem" ${type==='waiting'?`data-slwl="${esc(x.wid)}"`:`data-slid="${esc(x.id)}"`}>${slPoster(x)}<span>${isFav(x)?'★ ':''}${esc(x.title)}${x.season?' · S'+esc(x.season):''}<small>${type==='waiting'?'Added '+niceDate(x.added):(x.dateApprox?'≈ ':'')+niceDate(x.watched)}${x.watchlistAdded?' · listed '+niceDate(x.watchlistAdded):''}</small></span>›</button>`;
+ const body=type==='quotes'?items.map(({q,x})=>`<p class="slQuote">${esc(q.text)}</p>${slHelp([q.speaker,q.y].filter(Boolean).join(' · '))}${entry(x)}`).join(''):type==='people'?items.map(([k,a])=>`<details><summary style="padding:10px 0;cursor:pointer">${esc(k)} · ${a.length}</summary>${a.map(entry).join('')}</details>`).join(''):items.map(entry).join('');
+ $('numBody').hidden=true;$('slYear').hidden=true;$('slDetail').hidden=false;
+ $('slDetail').innerHTML=`<button class="ib" id="slBack">‹ Back to insights</button><h3>${esc(label)}</h3>${body||slHelp('No matches for this period.')}`;
+ $('numbox').scrollTop=0;$('slBack').focus({preventScroll:true});
+}
+
+$('numbox').addEventListener('change',e=>{
+ if(e.target.id==='slYear'){numYear=e.target.value;drawNumbers();$('numbox').scrollTop=0;return}
+ if(!['slDim','slValue'].includes(e.target.id))return;
+ if(e.target.id==='slDim'){numDimension=e.target.value;numValue=''}else numValue=e.target.value;
+
+ drawNumbers();$(e.target.id).focus({preventScroll:true});
+});
+$('numbox').addEventListener('click',e=>{
+ const t=e.target.closest('button');if(!t)return;
+ const d=t.dataset;
+ if(d.sl!=null)slShow(+d.sl,t);
+ if(t.id==='slBack'){
+  $('slDetail').hidden=true;$('slYear').hidden=false;$('numBody').hidden=false;
+  $('numbox').scrollTop=numScroll;numFocus?.focus({preventScroll:true});
+ }
+ if(d.slid||d.slwl){$('numbox').classList.remove('on');if(d.slwl)openWl(d.slwl);else openDetail(d.slid)}
+});
 
 /* ---------- Settings ---------- */
 function openSettings(){$('qInfo').textContent=S.qt.length?`${S.qt.length} quotes from ${new Set(S.qt.map(q=>q.key)).size} titles, from your Readwise Quotations collections.`:'Quotes come from your Readwise Quotations collections.';$('setInfo').textContent=`Connected to ${cfg.owner}/${cfg.repo} · ${DATA.length} titles across ${Object.keys(S.years).length} year${Object.keys(S.years).length==1?'':'s'}`;$('uOwner').value=cfg.owner;$('uRepo').value=cfg.repo;['uToken','uTmdb','uPass'].forEach(i=>$(i).value='');$('uErr').textContent='';closeF();$('setbox').classList.add('on')}
@@ -1095,7 +1304,7 @@ async function boot(){
    version.json (next to index.html) holds the current build. If it differs from
    BUILD below, the app reloads itself from a fresh URL. Bump BUILD here AND in
    version.json on every deploy. */
-const BUILD='2026-12-14.7';
+const BUILD='2026-12-18.1';
 async function checkUpdate(){
  try{
   const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
@@ -1145,7 +1354,7 @@ function chooseSeason(d,ss,current,suggest){return new Promise(res=>{
 /* Rebuild an entry from TMDB (e.g. for a new season), keeping everything personal. */
 async function rebuildKeep(x,season){
  const e=await buildEntry({imdb:x.imdb,tmdb:[x.kind,x.tmdb],watched:x.watched,watchYear:x._y,source:x.source,dateApprox:x.dateApprox,season});
- ['id','note','fav','cinema','dateApprox','source','kind'].forEach(k=>{if(x[k]!==undefined)e[k]=x[k];else delete e[k]});delete e.flag;
+ ['id','watchlistAdded','note','fav','cinema','dateApprox','source','kind'].forEach(k=>{if(x[k]!==undefined)e[k]=x[k];else delete e[k]});delete e.flag;
  if(season===0)delete e.season;return e;
 }
 /* Remember a viewing's season in the private overrides (keyed IMDb ID@date) so a refresh keeps it. */
