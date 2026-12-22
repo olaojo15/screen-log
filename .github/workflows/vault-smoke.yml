@@ -53,6 +53,31 @@ jobs:
           await submit('wrong');await p.waitForFunction(()=>document.querySelector('#credentialGate [role=alert]').textContent.length>0);
           await submit(pass);await check();
           console.log('Verified manual unlock');
+          if(i<2){
+           await p.route('https://api.github.com/repos/test/example',r=>r.fulfill({json:{private:true}}));
+           await p.route(i===0?'https://api.themoviedb.org/**':'https://www.googleapis.com/**',r=>r.fulfill({json:{}}));
+           await p.evaluate(i=>{const el=s=>document.getElementById(s);el('openS').click();el('uToken').value='dummy-private-replacement';el(i===0?'uTmdb':'uGb').value='dummy-private-api-update';el('uPass').value='replacement-pass';el('setForm').requestSubmit()},i);
+           await p.waitForFunction(()=>!document.querySelector('#setbox').classList.contains('on')||document.querySelector('#uErr').textContent);
+           assert.equal(await p.locator('#uErr').textContent(),'');
+           await p.reload();await submit('replacement-pass');await check();
+           await p.evaluate(()=>{document.getElementById('forget').click()});
+           await p.waitForSelector('#confirmbox.on');await p.evaluate(()=>document.getElementById('cYes').click());
+           await p.waitForSelector('#sPass');assert.equal(await p.evaluate(name=>localStorage.getItem(name),name),null);
+           console.log('Verified settings, passcode change and forget');
+          }
+          if(i===3){
+           await p.click('[data-view="settings"]');await p.click('#sbLock');await p.waitForSelector('#vCode');
+           await submit(pass);await check();await p.click('[data-view="settings"]');
+           await p.fill('#token','dummy-private-replacement');await p.click('#cfg button[type=submit]');
+           await p.waitForTimeout(450);await check();
+           await p.reload();await submit(pass);await check();
+           console.log('Verified Story Bank lock and settings');
+          }
+          if(i===2){
+           await p.evaluate(()=>{const b=document.createElement('button');b.dataset.act='ghForget';document.querySelector('#app').appendChild(b);b.click()});
+           await p.waitForTimeout(500);await p.reload();await submit(pass);await check();
+           console.log('Verified Margins token removal flow');
+          }
           await p.close();
           }
           }finally{await b.close()}
