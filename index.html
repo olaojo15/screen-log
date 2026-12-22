@@ -50,7 +50,7 @@ button,input,select{font:inherit;color:inherit}
   <p class="sub">One-time setup on this device. Your details stay in this browser only.</p>
   <h2>Passcode</h2>
   <div class="field"><label for="sPass">Choose a passcode</label><input id="sPass" type="password" required></div>
-  <div class="field"><label for="sPass2">Confirm passcode</label><input id="sPass2" type="password" required></div>
+  <div class="field"><label for="sPass2">Confirm passcode</label><input id="sPass2" type="password" required></div><label style="display:flex;gap:8px;margin:12px 0"><input type="checkbox" id="setupTrust"> Remember this device</label>
   <h2>Your private data repo on GitHub</h2>
   <div class="field"><label for="sOwner">GitHub username</label><input id="sOwner" required autocapitalize="off" spellcheck="false"></div>
   <div class="field"><label for="sRepo">Data repository</label><input id="sRepo" value="screen-log-data" required autocapitalize="off" spellcheck="false"></div>
@@ -402,7 +402,7 @@ aside{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 90px);ov
   </div>
   <form class="sec" id="setForm" autocomplete="off">
    <h3>Update connection</h3>
-   <div class="field"><label for="uOwner">GitHub username</label><input id="uOwner" autocapitalize="off" spellcheck="false"></div>
+   <div class="field"><small style="display:block;margin-bottom:8px">Credentials encrypted on this device</small><label for="uOwner">GitHub username</label><input id="uOwner" autocapitalize="off" spellcheck="false"></div>
    <div class="field"><label for="uRepo">Data repository</label><input id="uRepo" autocapitalize="off" spellcheck="false"></div>
    <div class="field"><label for="uToken">New access token (leave blank to keep)</label><input id="uToken" type="password" spellcheck="false"></div>
    <div class="field"><label for="uTmdb">New TMDB key (leave blank to keep)</label><input id="uTmdb" type="password" spellcheck="false"></div>
@@ -461,6 +461,158 @@ aside{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 90px);ov
 <div class="toast" id="toast" role="status"><span id="toastTxt"></span><button id="toastBtn" hidden>Undo</button></div>
 
 <script>
+(async()=>{
+'use strict';
+
+// Device credential vault. Only the opt-in, non-exportable key goes in IndexedDB.
+async function openVault(id,title,fields,kind){
+ const name=id+'-vault-v1', enc=new TextEncoder(), bytes=s=>enc.encode(s);
+ const random=n=>crypto.getRandomValues(new Uint8Array(n));
+ const b64=x=>btoa(String.fromCharCode(...new Uint8Array(x)));
+ const raw=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+ const read=()=>localStorage.getItem(name);
+ let version=read(), key=null, data={}, busy=Promise.resolve(),closed=false;
+ const legacy=Object.fromEntries(fields.map(f=>[f,localStorage.getItem(f)]));
+ const old=JSON.parse(legacy[fields[0]]||'null');
+ const existing=kind==='m'?old?.hash:kind==='t'?old?.pass:null;
+ const saved=kind==='m'?localStorage.getItem('margins-remember')==='1':!!old?.remember;
+ const problem='Credential storage failed. Close other tabs, check available space and reload.';
+ async function derive(code,salt){
+  const material=await crypto.subtle.importKey('raw',bytes(code),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt:raw(salt),iterations:600000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+ }
+ async function decrypt(k,v){
+  const r=JSON.parse(v);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:raw(r.iv),additionalData:bytes(name)},k,raw(r.box))));
+ }
+ function device(op,k){
+  return new Promise((resolve,reject)=>{
+   const req=indexedDB.open(name,1);
+   req.onupgradeneeded=()=>req.result.createObjectStore('keys');
+   req.onerror=req.onblocked=()=>reject(Error(problem));
+   req.onsuccess=()=>{
+    const db=req.result;
+    try{
+     const tx=db.transaction('keys',op==='get'?'readonly':'readwrite'),st=tx.objectStore('keys');
+     const q=op==='get'?st.get('key'):op==='put'?st.put(k,'key'):st.delete('key');
+     tx.oncomplete=()=>{db.close();resolve(q.result)};
+     tx.onabort=()=>{db.close();reject(Error(problem))};
+    }catch(e){db.close();reject(e)}
+   };
+  });
+ }
+ function check(){if(closed||version!==read())throw Error(problem)}
+ function queue(fn){const task=busy.then(fn);busy=task.catch(()=>{});return task}
+ async function write(next,code,remember){
+  check();
+  const before=version, prev=JSON.parse(before||'null');
+  const salt=code?b64(random(16)):prev.salt, k=code?await derive(code,salt):key;
+  const iv=random(12),plain=JSON.stringify(next);
+  const box=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:bytes(name)},k,bytes(plain));
+  const v=JSON.stringify({salt,iv:b64(iv),box:b64(box),remember:remember??prev?.remember??false});
+  if(JSON.stringify(await decrypt(k,v))!==plain)throw Error(problem);
+  check();
+  localStorage.setItem(name,v);
+  try{
+   if(read()!==v||JSON.stringify(await decrypt(k,read()))!==plain||read()!==v)throw Error(problem);
+  }catch(e){
+   if(read()===v){if(before)localStorage.setItem(name,before);else localStorage.removeItem(name)}
+   throw e;
+  }
+  key=k;version=v;data=JSON.parse(plain);
+  if(code||remember!==undefined){
+   try{if(JSON.parse(v).remember)await device('put',key);else if(prev?.remember)await device('delete')}
+   catch(e){alert('Credentials are encrypted. Device storage is unavailable, so you may need to unlock again.')}
+  }
+ }
+ function put(field,value,code,remember){
+  const copy=JSON.parse(JSON.stringify(value));
+  return queue(()=>write({...data,[field]:copy},code,remember));
+ }
+ async function lock(erase=false){
+  await busy;check();
+  if(erase){closed=true;localStorage.removeItem(name)}
+  else if(JSON.parse(version).remember){
+   // Invalidate automatic unlocking even if device storage is unavailable.
+   localStorage.setItem(name,JSON.stringify({...JSON.parse(version),remember:false}));closed=true;
+  }else closed=true;
+  key=null;data={};
+  document.documentElement.style.visibility='hidden';try{await device('delete')}catch(e){alert('Device storage could not be cleared. Check browser storage permissions.')}
+  location.reload();
+ }
+ const api={get:f=>data[f],put,lock,change:code=>queue(()=>write(data,code,false))};
+ const sync=()=>{if(!closed&&version!==read()){closed=true;document.documentElement.style.visibility='hidden';location.reload()}};
+ window.addEventListener('storage',e=>{if(e.key===name||e.key===null)sync()});
+ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+ if(!version&&!old&&kind==='t')return api;
+ const page=document.createElement('dialog');
+ page.id='credentialGate';
+ page.style.cssText='margin:auto;position:fixed;inset:0;border:1px solid #ddd4c5;border-radius:18px;background:#fcfaf5;color:#302f2a;padding:28px;width:min(390px,92vw);max-height:95dvh;font:15px/1.55 system-ui;box-shadow:0 18px 90px #0002';
+ const create=!version&&!existing;
+ page.innerHTML='<style>#credentialGate::backdrop{background:#f3efe8}#credentialGate input[type=password]{display:block;width:100%;box-sizing:border-box;margin:8px 0 14px;padding:12px;border:1px solid #c9bfaf;border-radius:8px;background:white;color:#222;font-size:17px}#credentialGate button{width:100%;padding:13px;background:#30463e;color:white;border:0;border-radius:9px;font-size:16px}</style>'+
+ '<form><h1 style="font:28px Georgia;margin:0 0 14px;color:#302f2a">'+title+'</h1><p style="color:inherit">'+
+ (create?'Create a passcode to encrypt your credentials on this device. Keep it somewhere safe.':version?'Enter your passcode to unlock this device.':'Enter your existing passcode once to encrypt your saved credentials on this device.')+
+ '</p><label>Passcode<input required type="password" id="vCode" autocomplete="'+(create?'new-password':'current-password')+'"></label>'+
+ (create?'<label>Confirm passcode<input required type="password" id="vAgain" autocomplete="new-password"></label>':'')+
+ '<label style="display:flex;align-items:center;gap:9px"><input type="checkbox" id="vTrust">Remember this device</label><p role="alert" style="color:#953c2c"></p><button type="submit">'+(create?'Set passcode':version?'Unlock':'Encrypt and unlock')+'</button></form>';
+ document.body.append(page);page.oncancel=e=>e.preventDefault();page.showModal();
+ const find=s=>page.querySelector(s), trust=find('#vTrust'),msg=find('[role=alert]');
+ trust.checked=!version&&saved;
+ function clean(){
+  for(const f of fields)if(localStorage.getItem(f)===legacy[f])localStorage.removeItem(f);
+  if(kind==='m'){localStorage.removeItem('margins-remember');sessionStorage.removeItem('margins-open')}
+  if(kind==='t')sessionStorage.removeItem(id+'-unlocked');
+ }
+ async function finish(){
+  if(!version||version!==read())throw Error(problem);
+  if(fields.some(f=>legacy[f]!==null)){
+   for(const f of fields){
+    if(legacy[f]===null||kind==='m'&&f===fields[0])continue;
+    const obj=JSON.parse(legacy[f]);
+    if(kind==='t'){delete obj.pass;delete obj.salt;delete obj.remember}
+    if(JSON.stringify(obj)!==JSON.stringify(data[f]))throw Error('Older settings differ. Close older versions before trying again. Both copies have been kept.');
+   }
+   clean();
+  }
+  page.close();page.remove();return api;
+ }
+ if(version&&JSON.parse(version).remember){
+  try{const k=await device('get');if(k){data=await decrypt(k,version);key=k;return await finish()}}catch(e){}
+ }
+ find('#vCode').focus();
+ return new Promise(resolve=>{
+  find('form').onsubmit=async e=>{
+   e.preventDefault();const btn=find('button');if(btn.disabled)return;
+   btn.disabled=true;msg.textContent='';
+   let code=find('#vCode').value;
+   if(kind==='m')code=code.trim();
+   try{
+    if(!code||create&&(code.length<8||code!==find('#vAgain').value))throw Error('Use at least eight characters and enter the same passcode twice.');
+    check();
+    if(version){
+     const k=await derive(code,JSON.parse(version).salt);
+     try{data=await decrypt(k,version)}catch(e){throw Error('Incorrect passcode or unreadable vault. Your saved copy is unchanged.')}
+     key=k;
+     if(trust.checked!==JSON.parse(version).remember||trust.checked)await write(data,null,trust.checked);
+    }else{
+     if(existing){
+      const digest=await crypto.subtle.digest('SHA-256',bytes(old.salt+(kind==='m'?':':'')+code));
+      if(Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')!==existing)throw Error('Incorrect passcode. Try again.');
+     }
+     const initial={};
+     for(const f of fields)if(legacy[f]!==null&&!(kind==='m'&&f===fields[0]))initial[f]=JSON.parse(legacy[f]);
+     if(kind==='t'){const c=initial[fields[0]];delete c.pass;delete c.salt;delete c.remember}
+     await write(initial,code,trust.checked);
+    }
+    resolve(await finish());
+   }catch(err){msg.textContent=err.name==='Error'?err.message:problem;find('#vCode').value='';find('#vCode').focus()}
+   finally{btn.disabled=false}
+  };
+ });
+}
+
+const vault=await openVault('sl','Screen Log',['sl-config'],'t');
+
 {
 /* ============================================================
    Screen Log — single-file app. See "Screen Log build spec.md".
@@ -492,7 +644,7 @@ async function sha256(s){const b=await crypto.subtle.digest('SHA-256',new TextEn
 function b64enc(str){const by=new TextEncoder().encode(str);let bin='';for(let i=0;i<by.length;i+=0x8000)bin+=String.fromCharCode.apply(null,by.subarray(i,i+0x8000));return btoa(bin)}
 function b64dec(b){const bin=atob(b.replace(/\s/g,''));const by=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)by[i]=bin.charCodeAt(i);return new TextDecoder().decode(by)}
 
-let cfg=ls.get(K_CFG);
+let cfg=vault.get(K_CFG);
 const pref=Object.assign({view:'tile',theme:''},ls.get(K_PREF)||{});
 if(pref.theme)document.documentElement.dataset.theme=pref.theme;
 
@@ -1331,14 +1483,13 @@ async function checkConn(c){
 function show(which){['setup','lock','app'].forEach(i=>$(i).hidden=i!=which)}
 async function boot(){
  if(!cfg){show('setup');$('sPass').focus();return}
- if(!(ss.get(K_UNLOCK)=='1'||cfg.remember)){show('lock');$('lPass').focus();return}
  startApp();
 }
 /* ---------- Self-update ----------
    version.json (next to index.html) holds the current build. If it differs from
    BUILD below, the app reloads itself from a fresh URL. Bump BUILD here AND in
    version.json on every deploy. */
-const BUILD='2026-12-18.6';
+const BUILD='2026-12-22.8';
 async function checkUpdate(){
  try{
   const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
@@ -1414,26 +1565,22 @@ $('setupForm').onsubmit=async e=>{
  if($('sPass').value!=$('sPass2').value){$('setupErr').textContent="Passcodes don't match.";return}
  const c={owner:$('sOwner').value.trim(),repo:$('sRepo').value.trim(),token:$('sToken').value.trim(),tmdb:$('sTmdb').value.trim()};
  $('setupBtn').disabled=true;$('setupBtn').textContent='Checking…';
- try{await checkConn(c);const salt=crypto.getRandomValues(new Uint32Array(2)).join('-');c.salt=salt;c.pass=await sha256(salt+$('sPass').value);c.remember=false;cfg=c;ls.set(K_CFG,cfg);ss.set(K_UNLOCK,'1');$('setupForm').reset();startApp()}
+ try{await checkConn(c);await vault.put(K_CFG,c,$('sPass').value,$('setupTrust').checked);cfg=c;$('setupForm').reset();startApp()}
  catch(err){$('setupErr').textContent=err.message}
  finally{$('setupBtn').disabled=false;$('setupBtn').textContent='Check and save'}
 };
-$('lockForm').onsubmit=async e=>{
- e.preventDefault();
- if(await sha256(cfg.salt+$('lPass').value)!=cfg.pass){$('lockErr').textContent='Incorrect passcode.';$('lPass').value='';return}
- ss.set(K_UNLOCK,'1');if($('lRemember').checked){cfg.remember=true;ls.set(K_CFG,cfg)}$('lPass').value='';$('lockErr').textContent='';startApp();
-};
+
 $('setForm').onsubmit=async e=>{
  e.preventDefault();$('uErr').textContent='';
  const c={...cfg,owner:$('uOwner').value.trim(),repo:$('uRepo').value.trim(),token:$('uToken').value.trim()||cfg.token,tmdb:$('uTmdb').value.trim()||cfg.tmdb};
- try{await checkConn(c);if($('uPass').value){c.salt=crypto.getRandomValues(new Uint32Array(2)).join('-');c.pass=await sha256(c.salt+$('uPass').value)}
-  const repoChanged=c.owner!=cfg.owner||c.repo!=cfg.repo;cfg=c;ls.set(K_CFG,cfg);
+ try{await checkConn(c);await vault.put(K_CFG,c,$('uPass').value||undefined);
+  const repoChanged=c.owner!=cfg.owner||c.repo!=cfg.repo;cfg=c;
   if(repoChanged){ls.del(K_CACHE);Object.assign(S,{index:{version:1,years:[]},indexSha:null,indexDirty:false,years:{},ovr:{},ovrSha:null,ovrDirty:false,pending:{}});rebuild()}
   $('setbox').classList.remove('on');toast('Settings saved');syncDown()}
  catch(err){$('uErr').textContent=err.message}
 };
-$('lockNow').onclick=()=>{try{sessionStorage.removeItem(K_UNLOCK)}catch(e){}cfg.remember=false;ls.set(K_CFG,cfg);$('setbox').classList.remove('on');show('lock')};
-$('forget').onclick=async()=>{if(hasPending()&&!await ask('Unsaved changes','Some changes have not reached GitHub yet and will be lost. Forget this device anyway?','Forget'))return;if(!hasPending()&&!await ask('Forget this device?','This clears your passcode, token, TMDB key and cached copy from this browser. Your data on GitHub is untouched.','Forget'))return;[K_CFG,K_CACHE].forEach(ls.del);try{sessionStorage.clear()}catch(e){}location.reload()};
+$('lockNow').onclick=()=>vault.lock();
+$('forget').onclick=async()=>{if(hasPending()&&!await ask('Unsaved changes','Some changes have not reached GitHub yet and will be lost. Forget this device anyway?','Forget'))return;if(!hasPending()&&!await ask('Forget this device?','This clears your passcode, token, TMDB key and cached copy from this browser. Your data on GitHub is untouched.','Forget'))return;ls.del(K_CACHE);sessionStorage.removeItem(K_UNLOCK);await vault.lock(true)};
 /* A data file Claude prepares: quotes ({items}) and/or corrections ({overrides}). Corrections are merged
    into the private overrides.json (a key in the file replaces the same key), then season fixes are applied. */
 function importFixes(o){if(!o||typeof o!='object')return 0;let n=0;for(const[k,v]of Object.entries(o)){if(!/^tt\d+(@\d{4}-\d\d-\d\d)?$/.test(k)||!v||typeof v!='object')continue;S.ovr[k]=v;n++}if(n){S.ovrDirty=true;saveCache();scheduleSave()}return n}
@@ -1519,6 +1666,8 @@ document.addEventListener('keydown',e=>{if(e.key!='Escape')return;if(!$('writer'
 window.addEventListener('pagehide',()=>{if(hasPending())saveAll()});
 boot();
 }
+
+})().catch(()=>{document.body.textContent='Unable to open secure storage. Close other tabs, check browser storage permissions and reload. Do not clear your saved data.'});
 </script>
 </body>
 </html>
