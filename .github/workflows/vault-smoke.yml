@@ -1,0 +1,60 @@
+name: Browser migration tests
+on: push
+permissions: {}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Verify isolated test fixtures
+        run: |
+          npm install --ignore-scripts playwright-core@1.56.1
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/olaojo15/screen-log/2d430940551c255b6e2890d4ac90f208e0fc47b1/index.html -o screen-log.html
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/olaojo15/read-tracker/506ba6fec1dae1792496d3b2095255d25f8bf550/index.html -o read-tracker.html
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/olaojo15/margins/dc1341ddfd7f97cca3fe03322967d155028117cd/index.html -o margins.html
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/olaojo15/story-bank/ce219aa3a0b750592d4e2db897116ae233c7bbb5/index.html -o story-bank.html
+          node <<'NODE'
+          const {chromium}=require('playwright-core'),assert=require('node:assert/strict');
+          (async()=>{
+          const b=await chromium.launch({channel:'chrome',args:['--no-sandbox']});
+          try{
+          for(const [i,n] of ['screen-log','read-tracker','margins','story-bank'].entries()){
+          console.log('Test '+n);
+          let html=require('fs').readFileSync(n+'.html','utf8');
+          const id=['sl','rt','margins','sb'][i],field=i===2?'margins-gh':id+'-config',name=id+'-vault-v1',pass='dummy-test-pass';
+          const url='https://example.invalid/'+n+'/';
+          const p=await b.newPage({viewport:{width:390,height:844}});p.setDefaultTimeout(5000);
+          const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.log(e.message.slice(0,150))});
+          p.on('dialog',async d=>{console.log(d.message().slice(0,100));await d.dismiss()});
+          let blank=true;
+          await p.route('**/*',r=>r.request().url()===url?r.fulfill({contentType:'text/html',body:blank?'<html></html>':html}):r.fulfill({status:404,body:'{}'}));
+          await p.goto(url);blank=false;
+          await p.evaluate(async({i,field,pass})=>{
+          const salt='old',hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+(i===2?':':'')+pass))),x=>x.toString(16).padStart(2,'0')).join('');
+          const c={token:'dummy-private-token',owner:'test',repo:'example',tmdb:'dummy-private-key'};
+          if(i===2){localStorage.setItem('margins-pass',JSON.stringify({salt,hash}));localStorage.setItem('margins-azure',JSON.stringify({key:'dummy-private-speech'}));localStorage.setItem('margins-readwise',JSON.stringify({token:'dummy-private-rw'}))}
+          if(i<2)Object.assign(c,{salt,pass:hash,remember:true});
+          localStorage.setItem(field,JSON.stringify(c));
+          }, {i,field,pass});
+          const submit=async code=>{await p.fill('#vCode',code);if(await p.locator('#vAgain').count())await p.fill('#vAgain',code);await p.click('#credentialGate button')};
+          await p.reload();
+          if(i!==3){await submit('wrong');await p.waitForFunction(()=>document.querySelector('#credentialGate [role=alert]').textContent.length>0);assert(await p.evaluate(f=>!!localStorage.getItem(f),field))}
+          await p.evaluate(name=>{let orig=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k===name)throw new DOMException('Full','QuotaExceededError');return orig.call(this,k,v)}},name);
+          await submit(pass);await p.waitForFunction(()=>document.querySelector('#credentialGate [role=alert]').textContent.length>0);assert(await p.evaluate(f=>!!localStorage.getItem(f),field));
+          await p.reload();await p.check('#vTrust');await submit(pass);
+          const check=async()=>{await p.waitForFunction(name=>localStorage.getItem(name)&&!document.querySelector('#credentialGate'),name);await p.waitForTimeout(400);assert(!(await p.locator('body').innerText()).includes('Unable to open secure storage'));assert.equal(errors.length,0);assert(await p.evaluate(({name,field})=>!!localStorage.getItem(name)&&!localStorage.getItem(field)&&!JSON.stringify(localStorage).includes('dummy-private'),{name,field}))};
+          await check();
+          await p.reload();await check();
+          console.log('Verified migration, failed writes and remembered unlock');
+          if(i<2)await p.evaluate(()=>document.getElementById('lockNow').click());
+          else if(i===2)await p.evaluate(()=>document.querySelector('[data-act="lock"]').click());
+          else await p.evaluate(()=>{let v=JSON.parse(localStorage.getItem('sb-vault-v1'));v.remember=false;localStorage.setItem('sb-vault-v1',JSON.stringify(v));location.reload()});
+          await p.waitForSelector('#vCode');
+          await submit('wrong');await p.waitForFunction(()=>document.querySelector('#credentialGate [role=alert]').textContent.length>0);
+          await submit(pass);await check();
+          console.log('Verified manual unlock');
+          await p.close();
+          }
+          }finally{await b.close()}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          NODE
