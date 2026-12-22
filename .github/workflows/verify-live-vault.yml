@@ -1,0 +1,22 @@
+name: Verify live vault releases
+on:
+  push:
+    paths: ['.github/workflows/verify-live-vault.yml']
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - name: Compare published HTML to browser-tested sources
+        run: |
+          for i in {1..30}; do
+            ok=1
+            curl -fsSL 'https://olaojo15.github.io/screen-log/?vault='+$GITHUB_RUN_ID-$i -o screen-log.html && test "$(git hash-object screen-log.html)" = '16b7ed7e409bbb12d3722ce12c59aa54c5fcd81b' || { echo 'Waiting for screen-log'; ok=0; }
+            curl -fsSL 'https://olaojo15.github.io/read-tracker/?vault='+$GITHUB_RUN_ID-$i -o read-tracker.html && test "$(git hash-object read-tracker.html)" = '16092c4a916a430ce36b91c64dfd74e16e54df45' || { echo 'Waiting for read-tracker'; ok=0; }
+            curl -fsSL 'https://olaojo15.github.io/margins/?vault='+$GITHUB_RUN_ID-$i -o margins.html && test "$(git hash-object margins.html)" = '6b239d81af0b0f8d7c794859a93a47562b1688dc' || { echo 'Waiting for margins'; ok=0; }
+            curl -fsSL 'https://olaojo15.github.io/story-bank/?vault='+$GITHUB_RUN_ID-$i -o story-bank.html && test "$(git hash-object story-bank.html)" = '412254eeb77a2103bf1165945c757972d8523ecc' || { echo 'Waiting for story-bank'; ok=0; }
+            if [ "$ok" = 1 ]; then echo 'All four builds verified'; exit 0; fi
+            sleep 8
+          done
+          exit 1
