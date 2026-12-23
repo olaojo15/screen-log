@@ -235,7 +235,9 @@ aside{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 90px);ov
 .sbopt{display:flex;flex-direction:column;align-items:flex-start;gap:3px;background:none;border:2px solid transparent;border-radius:12px;padding:6px;text-align:left;color:var(--ink);font:inherit;cursor:pointer}
 .sbopt img,.sbph{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;background:var(--chip);display:block}
 .sbopt b{font-size:13px}.sbopt span{font-size:12px;color:var(--mute)}
-.sbopt.on{border-color:var(--red)}.sbopt:hover{background:var(--chip)}
+.sbopt{position:relative}.sbopt.on{border-color:var(--red)}.sbopt[data-listed]{opacity:.55}
+.sbgrid.multi .sbopt.on:after{content:'✓';position:absolute;top:12px;right:12px;width:24px;height:24px;border-radius:50%;background:var(--red);color:#fff;font:700 14px/24px Archivo,sans-serif;text-align:center}
+.sbopt:hover{background:var(--chip)}
 .qtools{display:flex;flex-wrap:wrap;gap:10px 18px;margin:2px 0 8px}
 .qwall{column-width:330px;column-gap:20px;margin-bottom:26px}
 .qc{break-inside:avoid;display:inline-block;width:100%;margin:0 0 20px;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
@@ -440,7 +442,8 @@ aside{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 90px);ov
   <h2 id="sbTitle" style="margin:0 0 4px;font-size:20px">Which season?</h2>
   <p id="sbSub" class="kvs" style="margin:0 0 14px"></p>
   <div id="sbList" class="sbgrid"></div>
-  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="ib" id="sbNo">Cancel</button></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="ib" id="sbNo">Cancel</button><button class="ib primary" id="sbAdd" hidden>Add</button></div>
+  <p id="sbMsg" class="kvs" style="margin:8px 0 0;text-align:right" aria-live="polite"></p>
  </div>
 </div>
 <div class="modal" id="confirmbox" role="alertdialog" aria-modal="true" aria-labelledby="cTitle">
@@ -828,7 +831,7 @@ const qEnt=q=>{if(q.season){const e=DATA.filter(d=>favKey(d)==q.key&&d.season==q
 function rebuild(){
  DATA=[];for(const y of Object.keys(S.years))S.years[y].entries.forEach((e,i)=>DATA.push(Object.assign(e,{_y:y,_i:i})));
  FAVK=new Set(DATA.filter(e=>e.fav).map(favKey));
- QBY={};QENT={};QSEAS={};QWL={};S.qt.forEach(q=>{(QBY[q.key]=QBY[q.key]||[]).push(q)});S.wl.forEach(w=>{QWL[w.wid]=w});DATA.forEach(e=>{if(e.season){const k=favKey(e);(QSEAS[k]=QSEAS[k]||new Set()).add(e.season)}});DATA.forEach(e=>{const k=favKey(e);if(QBY[k]&&(!QENT[k]||e.watched>QENT[k].watched))QENT[k]=e});
+ QBY={};QENT={};QSEAS={};QWL={};S.qt.forEach(q=>{(QBY[q.key]=QBY[q.key]||[]).push(q)});S.wl.forEach(w=>{const k=wlKey(w);if(!QWL[k])QWL[k]=w;if(w.season)QWL[k+'@s'+w.season]=w});DATA.forEach(e=>{if(e.season){const k=favKey(e);(QSEAS[k]=QSEAS[k]||new Set()).add(e.season)}});DATA.forEach(e=>{const k=favKey(e);if(QBY[k]&&(!QENT[k]||e.watched>QENT[k].watched))QENT[k]=e});
  const per={};[...DATA].sort((a,b)=>a._y.localeCompare(b._y)||a.watched.localeCompare(b.watched)||a._i-b._i).forEach(e=>{per[e._y]=(per[e._y]||0)+1;e._n=per[e._y]});
  const years=Object.keys(S.years).filter(y=>S.years[y].entries.length).sort();
  if(st.year===null||(st.year&&!years.includes(st.year))){const cy=String(new Date().getFullYear());st.year=years.includes(cy)?cy:(years[years.length-1]||'')}
@@ -868,6 +871,15 @@ function buildFilters(years){
  $('dirList').innerHTML=cnt('people').slice(0,800).map(v=>`<option value="${esc(v)}">`).join('');
 }
 const wlKey=x=>x.imdb||(x.kind+x.tmdb);
+/* Watchlist items (v3.20): one per season. wid = the title's key, plus '@s<n>' for a season, so whole
+   shows and films keep the wid they always had. wlSame finds every item of one title. */
+const wlId=x=>wlKey(x)+(x.season?'@s'+x.season:'');
+const wlSame=(kind,tmdb)=>S.wl.filter(w=>w.kind==kind&&w.tmdb==tmdb);
+/* TV stays tappable once listed, so more seasons can be added; a film is done. */
+function wlBtn(kind,tmdb){const a=wlSame(kind,tmdb);if(!a.length)return {t:'+ Watchlist'};return kind=='tv'&&a.some(w=>w.season||w.seasons!=1)?{t:'+ Season'}:{t:'✓ On list',off:kind!='tv'}}
+/* Quotes for an item: a season shows its own quotes; untagged ones too, unless the show is already logged. */
+const wlQuotes=x=>(QBY[wlKey(x)]||[]).filter(q=>!x.season||q.season==x.season||(!q.season&&!QENT[wlKey(x)]));
+const wlClean=e=>{const w={...e};['id','watched','dateApprox','flag','note','cinema','fav','notes','source'].forEach(k=>delete w[k]);if(!w.season)delete w.season;return w};
 function wlChange(fn){fn();S.wlDirty=true;saveCache();scheduleSave();render()}
 function matchesW(x){
 
@@ -880,7 +892,7 @@ function matchesW(x){
  if(st.q&&!has([x.title,x.originalTitle,...(x.altTitles||[]),...x.cast,...x.people].filter(Boolean),st.q))return false;
  return true;
 }
-const wtile=x=>`<button class="tile" data-wl="${esc(x.wid)}"><div class="post">${poster(x,'w342')}<span class="kind ${x.kind=='tv'?'tv':''}">${kindTag(x)}</span>${(QBY[x.wid]||[]).length?`<span class="marks"><span class="cin qm" title="Quotes">${ICON_QUOTE}</span></span>`:''}</div><div class="tt">${esc(x.title)}${x.season?' · Season '+x.season:''}</div><div class="ts">${esc(x.year)}${x.countries[0]?' · '+esc(cname(x.countries[0])):''}</div></button>`;
+const wtile=x=>`<button class="tile" data-wl="${esc(x.wid)}"><div class="post">${poster(x,'w342')}<span class="kind ${x.kind=='tv'?'tv':''}">${kindTag(x)}</span>${wlQuotes(x).length?`<span class="marks"><span class="cin qm" title="Quotes">${ICON_QUOTE}</span></span>`:''}</div><div class="tt">${esc(x.title)}${x.season?' · Season '+x.season:''}</div><div class="ts">${esc(x.year)}${x.countries[0]?' · '+esc(cname(x.countries[0])):''}</div></button>`;
 function splitTabs(attr,rows,current){
  return '<div class="splitTabs">'+rows.map(([id,label,count])=>`<button data-${attr}="${id}" aria-pressed="${id===current}">${label}${count==null?'':' <span>'+count+'</span>'}</button>`).join('')+'</div>';
 }
@@ -1011,11 +1023,11 @@ async function fillRoleFacts(c,node){
 }
 function roleDetail(c){
  if(!c)return;
- const onList=S.wl.some(x=>sameCredit(x,c));
+ const wb=wlBtn(c.kind,c.tmdb);
  $('drawer').innerHTML=`<button class="ib close" id="dclose" aria-label="Close">✕</button>
  <div class="dtop"><div class="post">${poster(c,'w342')}</div><div><span class="pill ${c.kind==='tv'?'tv':''}">${kindTag(c)}</span><h2>${esc(c.title)}</h2><div class="meta">${esc(c.year)}</div><div class="meta" id="roleFacts" style="white-space:pre-line;line-height:1.55;margin-top:5px" aria-live="polite">Loading details…</div></div></div>
  <div class="dbody"><p><b>${esc(filmography.name)}</b> ${esc(c.roles.join(' / '))}</p><p class="syn">${esc(c.synopsis||'No synopsis on TMDB.')}</p>
- <div class="dact"><button class="ib primary" data-save-role="${esc(creditKey(c))}" ${onList?'disabled':''}>${onList?'✓ On Watchlist':'+ Add to Watchlist'}</button><a class="ib" href="https://www.themoviedb.org/${c.kind}/${Number(c.tmdb)}" target="_blank" rel="noopener">TMDB ↗</a></div></div>`;
+ <div class="dact"><button class="ib primary" data-save-role="${esc(creditKey(c))}" ${wb.off?'disabled':''}>${wb.t=='+ Watchlist'?'+ Add to Watchlist':wb.t}</button><a class="ib" href="https://www.themoviedb.org/${c.kind}/${Number(c.tmdb)}" target="_blank" rel="noopener">TMDB ↗</a></div></div>`;
  $('drawer').classList.add('open');$('dscrim').classList.add('on');$('drawer').scrollTop=0;$('dclose').focus();
  fillRoleFacts(c,$('roleFacts'));
 }
@@ -1036,13 +1048,13 @@ function renderWatch(){
 }
 function openWl(wid){
  const x=S.wl.find(w=>w.wid==wid);if(!x)return;openId=null;
- const det=x.kind=='tv'?[x.seasons&&`${x.seasons} season${x.seasons>1?'s':''}`,x.episodes&&`${x.episodes} episodes`,x.network].filter(Boolean).join(' · '):(x.runtime?`${Math.floor(x.runtime/60)}h ${x.runtime%60}m`:'');
- const seen=DATA.filter(d=>wlKey(d)==wid);
+ const quotes=wlQuotes(x),det=x.kind=='tv'?[x.season&&`Season ${x.season}`,x.seasons&&`${x.seasons} season${x.seasons>1?'s':''}`,x.episodes&&`${x.episodes} episodes`,x.network].filter(Boolean).join(' · '):(x.runtime?`${Math.floor(x.runtime/60)}h ${x.runtime%60}m`:'');
+ const seen=DATA.filter(d=>wlKey(d)==wlKey(x)&&(!x.season||d.season==x.season));
  $('drawer').innerHTML=`<button class="ib close" id="dclose" aria-label="Close">✕</button>
  <div class="dtop"><div class="post">${poster(x,'w342')}</div><div><span class="pill ${x.kind=='tv'?'tv':''}">${kindTag(x)}</span><h2 style="margin-top:8px">${esc(x.title)}</h2>${x.originalTitle&&x.originalTitle!=x.title?`<div class="ot">${esc(x.originalTitle)}</div>`:'<div style="height:10px"></div>'}<div class="meta"><span>${esc(x.year)}</span><span>${esc(det)}</span></div><p class="meta" style="margin-top:12px"><span>On your watchlist since ${niceDate(x.added)}${seen.length?` · already logged ${seen.length==1?'once':seen.length+' times'}, last ${niceDate(seen.map(d=>d.watched).sort().pop())}`:''}</span></p></div></div>
  <div class="dbody">${x.synopsis?`<p class="syn">${esc(x.synopsis)}</p>`:'<p class="syn kvs">No synopsis on TMDB.</p>'}
  <dl class="kv">${x.people.length?`<dt>${esc(x.peopleLabel||'')}</dt><dd>${x.people.map(n=>`<button class="lnk" data-fd="${esc(n)}" data-cast-wid="${esc(wid)}">${esc(n)}</button>`).join(", ")}</dd>`:''}${x.cast.length?`<dt>Cast</dt><dd>${x.cast.slice(0,6).map(n=>`<button class="lnk" data-fp="${esc(n)}" data-cast-wid="${esc(wid)}">${esc(n)}</button>`).join(", ")}</dd>`:''}${x.genres.length?`<dt>Genres</dt><dd>${esc(x.genres.join(', '))}</dd>`:''}${x.countries.length?`<dt>Country</dt><dd>${esc(cname(x.countries[0]))}</dd>`:''}</dl>
- ${(QBY[wid]||[]).length?`<section class="qsec"><h4><span class="qic">${ICON_QUOTE}</span>${QBY[wid].length==1?'Quote':QBY[wid].length+' quotes'}</h4>${QBY[wid].map(q=>`<figure class="qd"><blockquote>${esc(q.text)}</blockquote><figcaption>${q.speaker?esc(q.speaker)+' · ':''}captured ${q.y}</figcaption></figure>`).join('')}<p class="hint" style="margin:0">These move with it when you mark it as watched.</p></section>`:''}
+ ${quotes.length?`<section class="qsec"><h4><span class="qic">${ICON_QUOTE}</span>${quotes.length==1?'Quote':quotes.length+' quotes'}</h4>${quotes.map(q=>`<figure class="qd"><blockquote>${esc(q.text)}</blockquote><figcaption>${q.speaker?esc(q.speaker)+' · ':''}captured ${q.y}</figcaption></figure>`).join('')}<p class="hint" style="margin:0">These move with it when you mark it as watched.</p></section>`:''}
  <div class="dact"><button class="ib primary" data-wact="watched" data-w="${esc(wid)}">✓ Mark as watched</button>${x.kind=='tv'&&x.tmdb?`<button class="ib" data-wact="season" data-w="${esc(wid)}">${x.season?'Season '+x.season:'Set season'}</button>`:''}<button class="ib" data-wact="remove" data-w="${esc(wid)}">Remove from watchlist</button>${x.tmdb?`<a class="ib" href="https://www.themoviedb.org/${x.kind}/${x.tmdb}" target="_blank" rel="noopener">TMDB ↗</a>`:''}</div></div>`;
  $('drawer').classList.add('open');$('dscrim').classList.add('on');
 }
@@ -1050,33 +1062,42 @@ async function wlAct(kind,wid){
  const x=S.wl.find(w=>w.wid==wid);if(!x)return;
  if(kind=='season'){try{const {d,ss}=await seasonsOf(x.tmdb);if(ss.length<2){toast('TMDB lists only one season for this show');return}
   const n=await chooseSeason(d,ss,x.season||0);if(n==null||n==(x.season||0))return;
+  if(n&&wlSame('tv',x.tmdb).some(z=>z.season==n)){toast(`Season ${n} is already on your watchlist`);return}
   const e=await buildEntry({imdb:x.imdb,tmdb:['tv',x.tmdb],watched:today(),watchYear:today().slice(0,4),source:'app',season:n});
-  const w={...e,wid:x.wid,added:x.added};['id','watched','dateApprox','flag','note','cinema','fav','notes','source'].forEach(k=>delete w[k]);if(!n)delete w.season;
-  wlChange(()=>{S.wl=S.wl.map(z=>z.wid==wid?w:z)});openWl(wid);toast(n?`Watchlist: Season ${n}`:'Watchlist: whole show')}catch(err){toast("Couldn't change the season: "+err.message)}return}
+  const w={...wlClean(e),added:x.added};w.wid=wlId(w);const before=S.wl;
+  wlChange(()=>{S.wl=S.wl.map(z=>z.wid==wid?w:z).filter(z=>z===w||n||z.kind!='tv'||z.tmdb!=w.tmdb)});openWl(w.wid);
+  toast(n?`Watchlist: Season ${n}`:'Watchlist: whole show',S.wl.length<before.length?()=>{closeDetail();wlChange(()=>{S.wl=before})}:undefined)}catch(err){toast("Couldn't change the season: "+err.message)}return}
  if(kind=='remove'){wlChange(()=>{S.wl=S.wl.filter(w=>w.wid!=wid)});closeDetail();toast('Removed from watchlist',()=>wlChange(()=>S.wl.push(x)));return}
  if(kind=='watched'){
   const d=today(),y=d.slice(0,4);const e={...x,watched:d,dateApprox:false,source:'app'};delete e.wid;if(x.added)e.watchlistAdded=x.added;delete e.added;
-  e.id=`e_${y}_${e.imdb||('tmdb'+e.kind[0]+e.tmdb)}`;if((S.years[y]?.entries||[]).some(z=>z.id==e.id))e.id+='_'+d;
+  e.id=`e_${y}_${e.imdb||('tmdb'+e.kind[0]+e.tmdb)}`;if((S.years[y]?.entries||[]).some(z=>z.id==e.id))e.id=freeId(y,e.id+'_'+d);
   if(x.season)rememberSeason(e.imdb,d,x.season);
   S.wl=S.wl.filter(w=>w.wid!=wid);S.wlDirty=true;
   closeDetail();st.year=y;st.months.clear();pref.view='tile';setView('tile');change([{year:y,t:'put',e}]);openDetail(e.id);toast('Logged as watched today. Use Edit date if it was another day.');
  }
 }
+/* + Watchlist. A show with 2+ seasons opens the multi-season picker and adds one item per season.
+   Whole show and separate seasons replace each other, keeping the earliest date added. */
 async function addToWl(i,btn,r=LRES[i]){
- if(!r)return;btn.disabled=true;
+ if(!r)return;const label=btn.textContent;btn.disabled=true;
+ const ready=t=>{btn.disabled=false;btn.textContent=t};
  try{
-  const d=today();let sn=null;
-  if(r.media_type=='tv'){const {d:sd,ss}=await seasonsOf(r.id);if(ss.length>1){sn=await chooseSeason(sd,ss,null,nextSeason(r.id,ss.length));if(sn==null){btn.disabled=false;return}}}
-  const e=await buildEntry({tmdb:[r.media_type,r.id],watched:d,watchYear:d.slice(0,4),source:'app',season:sn});if(!sn)delete e.season;
-  const w={...e,wid:wlKey(e),added:d};['id','watched','dateApprox','flag','note','cinema','fav','notes','source'].forEach(k=>delete w[k]);
-  if(S.wl.some(z=>z.wid==w.wid)){btn.textContent='✓ On list';toast('Already on your watchlist');return}
-  wlChange(()=>S.wl.push(w));btn.textContent='✓ Added';toast('Added to watchlist: '+w.title);
- }catch(err){btn.disabled=false;toast("Couldn't add: "+err.message)}
+  const d=today(),tv=r.media_type=='tv',have=()=>wlSame(r.media_type,r.id);let picks=[0];
+  if(tv){const {d:sd,ss}=await seasonsOf(r.id);if(ss.length>1){picks=await chooseSeasons(sd,ss);if(!picks){ready(label);return}}}
+  const fresh=picks.filter(n=>!have().some(w=>(w.season||0)==n));
+  if(!fresh.length){btn.textContent='✓ On list';btn.disabled=!tv;toast('Already on your watchlist');return}
+  const built=await Promise.all(fresh.map(n=>buildEntry({imdb:r.imdb||null,tmdb:[r.media_type,r.id],watched:d,watchYear:d.slice(0,4),source:'app',season:n})));
+  const before=S.wl,out=have().filter(w=>fresh[0]==0||!w.season),added=out.map(w=>w.added).filter(Boolean).sort()[0]||d;
+  const items=built.map(e=>{const w={...wlClean(e),added};w.wid=wlId(w);return w});
+  wlChange(()=>{S.wl=[...S.wl.filter(w=>!out.includes(w)),...items]});
+  btn.textContent='✓ Added';btn.disabled=!tv;
+  toast('Added to watchlist: '+items[0].title+(fresh[0]?' · '+seasonList(fresh):''),out.length?()=>{wlChange(()=>{S.wl=before});ready(label)}:undefined);
+ }catch(err){ready(label);toast("Couldn't add: "+err.message)}
 }
 const QS={y:'',t:'all'};
 function renderQuotes(){
  const years=[...new Set(S.qt.map(q=>q.y))].sort((a,b)=>b-a);if(QS.y&&!years.includes(+QS.y))QS.y='';
- const src=q=>{const e=qEnt(q);if(e)return {e,kind:e.kind,title:e.title,poster:e.poster};const w=QWL[q.key];if(w)return {w,kind:w.kind,title:w.title,poster:w.poster,label:'On your watchlist'};const r=q.ref;if(r)return {r,kind:r.kind,title:r.title,poster:r.poster,label:'Watched before Screen Log'};return {kind:'',title:q.title}};
+ const src=q=>{const e=qEnt(q);if(e)return {e,kind:e.kind,title:e.title,poster:e.poster};const w=QWL[q.key+'@s'+q.season]||QWL[q.key];if(w)return {w,kind:w.kind,title:w.title,poster:w.poster,label:'On your watchlist'};const r=q.ref;if(r)return {r,kind:r.kind,title:r.title,poster:r.poster,label:'Watched before Screen Log'};return {kind:'',title:q.title}};
  const kindOf=q=>src(q).kind;
  const nq=(st.q||'').toLowerCase();
  const items=S.qt.filter(q=>(!QS.y||q.y==QS.y)&&(QS.t=='all'||kindOf(q)==QS.t)&&(!nq||[q.text,q.speaker,src(q).title].join(' ').toLowerCase().includes(nq))).sort((a,b)=>b.y-a.y||b.rid-a.rid);
@@ -1088,7 +1109,7 @@ function renderQuotes(){
  if(!S.qt.length){$('out').innerHTML=`<div class="empty"><h3>No quotes yet</h3><p class="kvs">Quotes come from your Readwise Quotations collections. Import a quotes file in Settings.</p></div>`;return}
  if(!items.length){$('out').innerHTML=bar+'<div class="status">No quotes match.</div>';return}
  const groups=[];items.forEach(q=>{let g=groups[groups.length-1];if(!g||g.y!=q.y)groups.push(g={y:q.y,a:[]});g.a.push(q)});
- $('out').innerHTML=bar+groups.map(g=>`<div class="month qy"><h3>${g.y}</h3><span>${g.a.length} quote${g.a.length==1?'':'s'}</span></div><div class="qwall">${g.a.map(q=>{const o=src(q);const link=o.e?`<button class="lnk" data-qk="${esc(q.key)}" data-qs="${q.season||''}">${esc(o.title)}</button>`:o.w?`<button class="lnk" data-wl="${esc(q.key)}">${esc(o.title)}</button>`:o.r&&o.r.tmdb?`<a class="lnk" href="https://www.themoviedb.org/${o.r.kind}/${o.r.tmdb}" target="_blank" rel="noopener">${esc(o.title)}</a>`:`<span>${esc(o.title)}</span>`;return `<article class="qc">${o.poster?`<div class="qstrip" style="background-image:url('${IMG}w780${esc(o.poster)}')"></div>`:'<div class="qstrip" style="background:var(--chip)"></div>'}<div class="qbody"><blockquote>${esc(q.text)}</blockquote><p class="qmeta">${q.speaker?`<span>${esc(q.speaker)}</span> · `:''}${link}${q.season?` · Season ${q.season}`:''}${o.kind?` · ${o.kind=='tv'?'TV':'Film'}`:''}</p>${o.label?`<p class="qlab">${o.label}</p>`:''}</div></article>`}).join('')}</div>`).join('');
+ $('out').innerHTML=bar+groups.map(g=>`<div class="month qy"><h3>${g.y}</h3><span>${g.a.length} quote${g.a.length==1?'':'s'}</span></div><div class="qwall">${g.a.map(q=>{const o=src(q);const link=o.e?`<button class="lnk" data-qk="${esc(q.key)}" data-qs="${q.season||''}">${esc(o.title)}</button>`:o.w?`<button class="lnk" data-wl="${esc(o.w.wid)}">${esc(o.title)}</button>`:o.r&&o.r.tmdb?`<a class="lnk" href="https://www.themoviedb.org/${o.r.kind}/${o.r.tmdb}" target="_blank" rel="noopener">${esc(o.title)}</a>`:`<span>${esc(o.title)}</span>`;return `<article class="qc">${o.poster?`<div class="qstrip" style="background-image:url('${IMG}w780${esc(o.poster)}')"></div>`:'<div class="qstrip" style="background:var(--chip)"></div>'}<div class="qbody"><blockquote>${esc(q.text)}</blockquote><p class="qmeta">${q.speaker?`<span>${esc(q.speaker)}</span> · `:''}${link}${q.season?` · Season ${q.season}`:''}${o.kind?` · ${o.kind=='tv'?'TV':'Film'}`:''}</p>${o.label?`<p class="qlab">${o.label}</p>`:''}</div></article>`}).join('')}</div>`).join('');
 }
 function importQuotes(data){
  const list=(data&&data.items)||[];const ok=list.filter(q=>q&&q.rid&&q.text&&q.key&&q.y);
@@ -1164,19 +1185,29 @@ function openDetail(id){
  <dl class="kv">${x.people.length?`<dt>${esc(x.peopleLabel)}</dt><dd>${link(x.people,'fd')}</dd>`:''}${x.cast.length?`<dt>Cast</dt><dd>${link(x.cast,'fp')}</dd>`:''}${x.genres.length?`<dt>Genres</dt><dd>${link(x.genres,'fg')}</dd>`:''}${x.countries.length?`<dt>Country</dt><dd><button class="lnk" data-fc="${esc(x.countries[0])}">${esc(cname(x.countries[0]))}</button>${x.countries.length>1?` <span class="kvs">(co-production with ${esc(x.countries.slice(1).map(cname).join(', '))})</span>`:''}</dd>`:''}</dl>
  ${hasNote(x)?`<div class="prose" style="border-left:2px solid var(--line);padding-left:14px;margin:0 0 16px;max-height:9.5em;overflow:hidden">${md(x.note.text)}</div>`:''}
  ${qOf(x).length?`<section class="qsec"><h4><span class="qic">${ICON_QUOTE}</span>${qOf(x).length==1?'Quote':qOf(x).length+' quotes'}</h4>${[...qOf(x)].sort((a,b)=>b.y-a.y||b.rid-a.rid).map(q=>`<figure class="qd"><blockquote>${esc(q.text)}</blockquote><figcaption>${q.speaker?esc(q.speaker)+' · ':''}${q.season?`Season ${q.season} · `:''}captured ${q.y}</figcaption></figure>`).join('')}</section>`:''}
- <div class="dact"><button class="ib" data-wr="${esc(x.id)}"><span class="icn" style="margin:0;color:inherit">${ICON_PEN}</span> ${hasNote(x)?'Edit note':'Write note'}</button><button class="ib" data-act="fav" data-e="${esc(x.id)}" aria-pressed="${isFav(x)}"><span class="icn star" style="margin:0;color:inherit">${ICON_STAR}</span> Favourite</button><button class="ib" data-act="cinema" data-e="${esc(x.id)}" aria-pressed="${!!x.cinema}"><span class="icn" style="margin:0;color:inherit">${ICON_CIN}</span> Seen in cinema</button>${x.kind=='tv'&&x.tmdb&&!x.manual?`<button class="ib" data-act="season" data-e="${esc(x.id)}">${x.season?'Season '+x.season:'Set season'}</button>`:''}<button class="ib" id="dEdit">Edit date</button><button class="ib" data-act="move" data-e="${esc(x.id)}">Move to ${x.kind=='tv'?'Films':'TV'}</button><button class="ib" data-act="remove" data-e="${esc(x.id)}">Remove</button>${x.imdb?`<a class="ib" href="https://www.imdb.com/title/${esc(x.imdb)}/" target="_blank" rel="noopener">IMDb ↗</a>`:''}${x.tmdb?`<a class="ib" href="https://www.themoviedb.org/${x.kind}/${x.tmdb}" target="_blank" rel="noopener">TMDB ↗</a>`:''}</div>
+ <div class="dact"><button class="ib" data-wr="${esc(x.id)}"><span class="icn" style="margin:0;color:inherit">${ICON_PEN}</span> ${hasNote(x)?'Edit note':'Write note'}</button><button class="ib" data-act="fav" data-e="${esc(x.id)}" aria-pressed="${isFav(x)}"><span class="icn star" style="margin:0;color:inherit">${ICON_STAR}</span> Favourite</button><button class="ib" data-act="cinema" data-e="${esc(x.id)}" aria-pressed="${!!x.cinema}"><span class="icn" style="margin:0;color:inherit">${ICON_CIN}</span> Seen in cinema</button>${x.kind=='tv'&&x.tmdb&&!x.manual?`<button class="ib" data-act="season" data-e="${esc(x.id)}">${x.season?'Season '+x.season:'Set season'}</button>${x.cv?'':`<button class="ib" data-wlog="${esc(x.id)}">${wlBtn('tv',x.tmdb).t=='✓ On list'?'✓ On list':'+ Watchlist'}</button>`}`:''}<button class="ib" id="dEdit">Edit date</button><button class="ib" data-act="move" data-e="${esc(x.id)}">Move to ${x.kind=='tv'?'Films':'TV'}</button><button class="ib" data-act="remove" data-e="${esc(x.id)}">Remove</button>${x.imdb?`<a class="ib" href="https://www.imdb.com/title/${esc(x.imdb)}/" target="_blank" rel="noopener">IMDb ↗</a>`:''}${x.tmdb?`<a class="ib" href="https://www.themoviedb.org/${x.kind}/${x.tmdb}" target="_blank" rel="noopener">TMDB ↗</a>`:''}</div>
  <div class="editdate" id="dEditBox" hidden><input type="date" id="dDate" value="${x.watched}" max="${today()}"><label style="font-size:14px;display:flex;gap:6px;align-items:center"><input type="checkbox" id="dApprox" ${x.dateApprox?'checked':''}> approximate</label><button class="ib primary" id="dSave">Save date</button></div></div>`;
  $('drawer').classList.add('open');$('dscrim').classList.add('on');$('dclose').focus();
 }
 function closeDetail(){$('drawer').classList.remove('open');$('dscrim').classList.remove('on');openId=null}
 const find=id=>DATA.find(d=>d.id==id);
 const clean=e=>{const c={...e};delete c._y;delete c._i;delete c._n;return c};
+/* Two seasons of a show can share a watch date, but overrides are keyed by IMDb ID + date. sameDay lists
+   the other viewings on that key; freeId stops one viewing's id from replacing another's. */
+const sameDay=x=>x.imdb?DATA.filter(z=>z.id!=x.id&&z.kind==x.kind&&z.imdb==x.imdb&&z.watched==x.watched):[];
+function freeId(y,id){const used=new Set((S.years[y]?.entries||[]).map(e=>e.id));let out=id,n=2;while(used.has(out))out=id+'_'+n++;return out}
+/* After a viewing is removed, its season key passes to another viewing left on that date. */
+function passSeasonKey(x){const k=x.imdb+'@'+x.watched,left=sameDay(x).find(z=>z.season);if(left&&S.ovr[k]&&S.ovr[k].season!=left.season)rememberSeason(x.imdb,x.watched,left.season)}
 function moveEntryDate(x,newDate,approx){
  const ny=newDate.slice(0,4);
- if(x.imdb&&newDate!=x.watched&&S.ovr[x.imdb+'@'+x.watched]){S.ovr[x.imdb+'@'+newDate]=S.ovr[x.imdb+'@'+x.watched];delete S.ovr[x.imdb+'@'+x.watched];S.ovrDirty=true}
+ const old=x.imdb+'@'+x.watched;
+ if(x.imdb&&newDate!=x.watched&&S.ovr[old]){
+  S.ovr[x.imdb+'@'+newDate]={...S.ovr[old],...(x.season?{season:x.season}:{})};
+  const left=sameDay(x)[0];if(left){if(left.season)S.ovr[old]={...S.ovr[old],season:left.season}}else delete S.ovr[old];
+  S.ovrDirty=true}
  const ne=clean({...x,watched:newDate,dateApprox:approx});
  if(ny==x._y){change([{year:ny,t:'put',e:ne}]);return ne.id}
- ne.id=x.id.replace(/^e_\d{4}_/,`e_${ny}_`);
+ ne.id=freeId(ny,x.id.replace(/^e_\d{4}_/,`e_${ny}_`));
  change([{year:x._y,t:'del',id:x.id},{year:ny,t:'put',e:ne}]);return ne.id;
 }
 
@@ -1195,7 +1226,7 @@ async function act(kind,id){
  if(kind=='cinema'){const e=clean(x);if(x.cinema)delete e.cinema;else e.cinema=true;change([{year:x._y,t:'put',e}]);openDetail(id);toast(e.cinema?'Marked as seen in the cinema':'Cinema mark removed');return}
  if(kind=='keep'){const e=clean(x);delete e.flag;change([{year:x._y,t:'put',e}]);toast('Kept: '+x.title)}
  if(kind=='move'){const e=clean(x);e.kind=x.kind=='tv'?'movie':'tv';delete e.flag;change([{year:x._y,t:'put',e}]);if(openId==id)openDetail(id);toast(`Moved to ${e.kind=='tv'?'TV':'Films'}: ${x.title}`)}
- if(kind=='remove'){if(!await ask('Remove this title?',`“${x.title}” will be removed from ${x._y}. You can log it again later.`,'Remove'))return;change([{year:x._y,t:'del',id}]);closeDetail();toast('Removed: '+x.title)}
+ if(kind=='remove'){if(!await ask('Remove this title?',`“${x.title}” will be removed from ${x._y}. You can log it again later.`,'Remove'))return;passSeasonKey(x);change([{year:x._y,t:'del',id}]);closeDetail();toast('Removed: '+x.title)}
  if(kind=='find'){openLog({mode:'find',entry:x})}
 }
 
@@ -1207,7 +1238,7 @@ async function searchTmdb(){
  const q=$('lq').value.trim();if(q.length<2){$('lres').innerHTML='';return}
  try{const r=await tm('/search/multi?query='+encodeURIComponent(q)+'&include_adult=false');
   LRES=(r.results||[]).filter(x=>x.media_type=='movie'||x.media_type=='tv').slice(0,12);
-  $('lres').innerHTML=LRES.map((x,i)=>`<div class="res"><div class="post">${x.poster_path?`<img src="${IMG}w92${esc(x.poster_path)}" alt="">`:''}</div><div><h4>${esc(x.title||x.name)}</h4><p><span class="pill ${x.media_type=='tv'?'tv':''}">${x.media_type=='tv'?'TV':'Film'}</span>${esc((x.release_date||x.first_air_date||'').slice(0,4))}${(x.original_title||x.original_name)!=(x.title||x.name)?' · '+esc(x.original_title||x.original_name):''}</p></div>${logMode.mode=='find'?'':`<button class="ib wlb" data-wadd="${i}"${S.wl.some(w=>w.tmdb==x.id&&w.kind==x.media_type)?' disabled>✓ On list':'>+ Watchlist'}</button>`}<button class="ib log" data-add="${i}">${logMode.mode=='find'?'Use':'Log'}</button></div>`).join('')||'<p class="kvs">No results.</p>';
+  $('lres').innerHTML=LRES.map((x,i)=>`<div class="res"><div class="post">${x.poster_path?`<img src="${IMG}w92${esc(x.poster_path)}" alt="">`:''}</div><div><h4>${esc(x.title||x.name)}</h4><p><span class="pill ${x.media_type=='tv'?'tv':''}">${x.media_type=='tv'?'TV':'Film'}</span>${esc((x.release_date||x.first_air_date||'').slice(0,4))}${(x.original_title||x.original_name)!=(x.title||x.name)?' · '+esc(x.original_title||x.original_name):''}</p></div>${logMode.mode=='find'?'':`<button class="ib wlb" data-wadd="${i}"${wlBtn(x.media_type,x.id).off?' disabled':''}>${wlBtn(x.media_type,x.id).t}</button>`}<button class="ib log" data-add="${i}">${logMode.mode=='find'?'Use':'Log'}</button></div>`).join('')||'<p class="kvs">No results.</p>';
  }catch(e){$('lres').innerHTML=`<p class="err">Couldn't reach TMDB: ${esc(e.message)}</p>`}
 }
 async function pick(i,btn){
@@ -1227,11 +1258,11 @@ async function pick(i,btn){
   const dup=(S.years[y]?.entries||[]).find(z=>z.id==e.id||(z.tmdb==e.tmdb&&z.kind==e.kind));
   if(dup&&!await ask('Already logged this year',`“${e.title}” is already logged on ${niceDate(dup.watched)}. Log it again anyway?`,'Log again')){btn.disabled=false;return}
   if(dup)e.id+='_'+Date.now().toString(36);
-  const wi=S.wl.findIndex(w=>w.wid==wlKey(e)),listed=S.wl[wi];if(listed?.added)e.watchlistAdded=listed.added;
+  const same=wlSame(e.kind,e.tmdb),listed=same.find(w=>(w.season||0)==(e.season||0))||same.find(w=>!w.season),wi=S.wl.indexOf(listed);if(listed?.added)e.watchlistAdded=listed.added;
   change([{year:y,t:'put',e}]);
   if(wi>=0){S.wl.splice(wi,1);S.wlDirty=true;saveCache()}
   $('logbox').classList.remove('on');st.year=y;st.months.clear();render();
-  toast('Logged: '+e.title+(wi>=0?' (and taken off your watchlist)':''),()=>{change([{year:y,t:'del',id:e.id}]);if(listed&&!S.wl.some(w=>w.wid===listed.wid))wlChange(()=>S.wl.push(listed));toast('Undone')});
+  toast('Logged: '+e.title+(wi>=0?' (and taken off your watchlist)':''),()=>{passSeasonKey(e);change([{year:y,t:'del',id:e.id}]);if(listed&&!S.wl.some(w=>w.wid===listed.wid))wlChange(()=>S.wl.push(listed));toast('Undone')});
  }catch(err){btn.disabled=false;toast("Couldn't log that: "+err.message)}
 }
 
@@ -1489,7 +1520,7 @@ async function boot(){
    version.json (next to index.html) holds the current build. If it differs from
    BUILD below, the app reloads itself from a fresh URL. Bump BUILD here AND in
    version.json on every deploy. */
-const BUILD='2026-12-22.8';
+const BUILD='2026-12-23.1';
 async function checkUpdate(){
  try{
   const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
@@ -1526,14 +1557,36 @@ async function fixCountries(){
    override {season:n} that the entry doesn't carry yet is rebuilt from TMDB with that season's poster,
    synopsis and episode count. Personal fields (date, notes, favourite, cinema, approx flag, id) are kept. */
 /* Season chooser: resolves to a season number, 0 for the whole show, or null if cancelled. */
-function nextSeason(tmdbId,count){const got=DATA.filter(e=>e.kind=='tv'&&e.tmdb==tmdbId&&e.season).map(e=>e.season);if(!got.length)return null;return Math.min(Math.max(...got)+1,count)}
 async function seasonsOf(tmdbId){const d=await tm(`/tv/${tmdbId}`);return {d,ss:(d.seasons||[]).filter(z=>z.season_number>0)}}
-function chooseSeason(d,ss,current,suggest){return new Promise(res=>{
- const now=today(),aired=ss.filter(z=>z.air_date&&z.air_date<=now),pre=current!=null?current:suggest!=null?suggest:(aired.length?aired[aired.length-1].season_number:1);
+const seasonList=a=>(a.length>1?'Seasons ':'Season ')+(a.length>1?a.slice(0,-1).join(', ')+' and '+a[a.length-1]:a[0]);
+const sbTile=(z,on,note)=>`<button class="sbopt${on?' on':''}" data-sn="${z.season_number}"${note=='On watchlist'?' data-listed="1"':''}>${z.poster_path?`<img src="${IMG}w154${esc(z.poster_path)}" alt="" loading="lazy">`:'<span class="sbph"></span>'}<b>Season ${z.season_number}</b><span>${esc(note||(z.air_date?z.air_date.slice(0,4):'Not aired yet'))}</span></button>`;
+function sbOpen(title,multi){$('sbTitle').textContent=title;$('sbMsg').textContent='';$('sbAdd').hidden=!multi;$('sbList').classList.toggle('multi',multi);$('seasonbox').classList.add('on')}
+function sbClose(){$('seasonbox').classList.remove('on');$('sbList').onclick=$('sbNo').onclick=$('sbAdd').onclick=null}
+/* Watchlist picker: resolves to season numbers in order, [0] for the whole show, or null if cancelled.
+   Aired seasons after the latest one logged start ticked. */
+function chooseSeasons(d,ss){return new Promise(res=>{
+ const now=today(),log={},wl=wlSame('tv',d.id),listed=new Set(wl.map(w=>w.season||0));
+ DATA.filter(e=>e.kind=='tv'&&e.tmdb==d.id&&e.season).forEach(e=>{if(!log[e.season]||e.watched>log[e.season])log[e.season]=e.watched});
+ const last=Math.max(0,...Object.keys(log).map(Number)),pick=new Set(last?ss.filter(z=>z.season_number>last&&z.air_date&&z.air_date<=now&&!listed.has(z.season_number)).map(z=>z.season_number):[]);
+ $('sbSub').textContent=`${d.name||d.title} · tick as many as you like. Each season gets its own place on your watchlist.`;
+ $('sbList').innerHTML=ss.map(z=>{const n=z.season_number;return sbTile(z,false,listed.has(n)?'On watchlist':log[n]?'Logged '+log[n].slice(0,4):'')}).join('')+`<button class="sbopt whole" data-sn="0"${listed.has(0)?' data-listed="1"':''}><span class="sbph"></span><b>Whole show</b><span>${listed.has(0)?'On watchlist':'No season'}</span></button>`;
+ const sorted=()=>[...pick].sort((a,b)=>a-b);
+ const draw=()=>{$('sbList').querySelectorAll('[data-sn]').forEach(b=>{const on=pick.has(+b.dataset.sn);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
+  $('sbAdd').textContent=!pick.size?'Add':pick.has(0)?'Add whole show':'Add '+seasonList(sorted());
+  $('sbMsg').textContent=pick.has(0)&&wl.some(w=>w.season)?'This replaces the separate seasons on your watchlist.':pick.size&&!pick.has(0)&&listed.has(0)?'This replaces the whole show on your watchlist.':''};
+ const done=v=>{sbClose();res(v)};
+ sbOpen('Which seasons?',true);draw();
+ $('sbList').onclick=ev=>{const b=ev.target.closest('[data-sn]');if(!b)return;const n=+b.dataset.sn;
+  if(listed.has(n)){$('sbMsg').textContent=(n?'Season '+n:'The whole show')+' is already on your watchlist.';return}
+  if(pick.has(n))pick.delete(n);else{if(n)pick.delete(0);else pick.clear();pick.add(n)}draw()};
+ $('sbAdd').onclick=()=>{if(!pick.size){$('sbMsg').textContent='Tick at least one season first.';return}done(sorted())};$('sbNo').onclick=()=>done(null);
+})}
+function chooseSeason(d,ss,current){return new Promise(res=>{
+ const now=today(),aired=ss.filter(z=>z.air_date&&z.air_date<=now),pre=current!=null?current:(aired.length?aired[aired.length-1].season_number:1);
  $('sbSub').textContent=`${d.name||d.title} has ${ss.length} seasons. Each season keeps its own poster.`;
- $('sbList').innerHTML=ss.map(z=>`<button class="sbopt${z.season_number==pre?' on':''}" data-sn="${z.season_number}">${z.poster_path?`<img src="${IMG}w154${esc(z.poster_path)}" alt="" loading="lazy">`:'<span class="sbph"></span>'}<b>Season ${z.season_number}</b><span>${z.air_date?z.air_date.slice(0,4):'Not aired yet'}</span></button>`).join('')+`<button class="sbopt whole${pre===0?' on':''}" data-sn="0"><span class="sbph"></span><b>Whole show</b><span>No season</span></button>`;
- $('seasonbox').classList.add('on');
- const done=v=>{$('seasonbox').classList.remove('on');$('sbList').onclick=$('sbNo').onclick=null;res(v)};
+ $('sbList').innerHTML=ss.map(z=>sbTile(z,z.season_number==pre,'')).join('')+`<button class="sbopt whole${pre===0?' on':''}" data-sn="0"><span class="sbph"></span><b>Whole show</b><span>No season</span></button>`;
+ sbOpen('Which season?',false);
+ const done=v=>{sbClose();res(v)};
  $('sbList').onclick=ev=>{const b=ev.target.closest('[data-sn]');if(b)done(+b.dataset.sn)};$('sbNo').onclick=()=>done(null);
 })}
 /* Rebuild an entry from TMDB (e.g. for a new season), keeping everything personal. */
@@ -1547,7 +1600,7 @@ function rememberSeason(imdb,date,n){if(!imdb)return;const k=imdb+'@'+date,v={..
 let seasoning=false;
 async function applySeasons(){
  if(seasoning||!cfg||!cfg.tmdb)return;const O=ovr();
- const todo=DATA.filter(x=>x.kind=='tv'&&x.imdb&&x.tmdb&&!x.manual&&(O[x.imdb+'@'+x.watched]||{}).season&&x.season!=O[x.imdb+'@'+x.watched].season);
+ const todo=DATA.filter(x=>x.kind=='tv'&&x.imdb&&x.tmdb&&!x.manual&&(O[x.imdb+'@'+x.watched]||{}).season&&x.season!=O[x.imdb+'@'+x.watched].season&&!(x.season&&sameDay(x).length));
  if(!todo.length)return;seasoning=true;
  try{const ops=[];
   await pool(todo,4,async x=>{const e=await rebuildKeep(x,null);ops.push({year:x._y,t:'put',e})});
@@ -1645,6 +1698,7 @@ document.addEventListener('click',async e=>{
  if(d.act){act(d.act,d.e);return}
  if(d.add!=null){pick(+d.add,t);return}
  if(d.wadd!=null){addToWl(+d.wadd,t);return}
+ if(d.wlog){const x=find(d.wlog);if(x)addToWl(null,t,{media_type:'tv',id:x.tmdb,imdb:x.imdb});return}
  if(d.qy!=null){QS.y=d.qy;render();return}
  if(d.qt!=null){QS.t=d.qt;render();return}
  if(d.qk){const e=qEnt({key:d.qk,season:+d.qs||0});if(e)openDetail(e.id);return}
@@ -1661,8 +1715,8 @@ document.addEventListener('click',async e=>{
  if(t.id=='dSave'){const x=find(openId),v=$('dDate').value;if(!x||!/^\d{4}-\d{2}-\d{2}$/.test(v))return;const nid=moveEntryDate(x,v,$('dApprox').checked);openDetail(nid);toast('Date saved');return}
 });
 document.addEventListener('change',e=>{const c=e.target.closest('[data-pick]');if(!c)return;c.checked?J.picked.add(c.dataset.pick):J.picked.delete(c.dataset.pick);c.closest('.jn').classList.toggle('picked',c.checked);const n=J.picked.size;$('jExport').textContent=`Export ${n} to Word`;$('jExport').disabled=!n});
-document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m&&m.id!='confirmbox')m.classList.remove('on')}));
-document.addEventListener('keydown',e=>{if(e.key!='Escape')return;if(!$('writer').hidden)return closeWriter();if($('confirmbox').classList.contains('on'))return $('cNo').click();const m=[...document.querySelectorAll('.modal.on')].pop();if(m)return m.classList.remove('on');if($('drawer').classList.contains('open'))return closeDetail();closeF()});
+document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m&&m.id!='confirmbox'){if(m.id=='seasonbox')$('sbNo').click();else m.classList.remove('on')}}));
+document.addEventListener('keydown',e=>{if(e.key!='Escape')return;if(!$('writer').hidden)return closeWriter();if($('confirmbox').classList.contains('on'))return $('cNo').click();const m=[...document.querySelectorAll('.modal.on')].pop();if(m&&$('seasonbox').classList.contains('on'))return $('sbNo').click();if(m)return m.classList.remove('on');if($('drawer').classList.contains('open'))return closeDetail();closeF()});
 window.addEventListener('pagehide',()=>{if(hasPending())saveAll()});
 boot();
 }
